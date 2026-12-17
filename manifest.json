@@ -2,7 +2,7 @@
   "id": "./",
   "name": "TasuyaWay",
   "short_name": "TasuyaWay",
-  "description": "ระบบส่วนตัวสำหรับการเงิน เป้าหมาย BuyWish Todo Habit และบันทึกขอบคุณวันนี้",
+  "description": "ระบบจัดการการเงิน เป้าหมาย BuyWish และบันทึกเหตุการณ์รายเดือน",
   "lang": "th",
   "dir": "ltr",
   "start_url": "./",

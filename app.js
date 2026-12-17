@@ -15,10 +15,6 @@
     activeRecord: null,
     transactionsTab: "history",
     recurringExpenseFilter: "active",
-    todayDate: localIsoDate(),
-    todayTab: "todos",
-    habitView: "year",
-    habitBusy: false,
     loading: false,
     eventsMonth: localIsoDate().slice(0, 7),
     eventEditId: null,
@@ -27,7 +23,6 @@
     goalsTab: "goals",
     buyWishStatusFilter: "active",
     buyWishCategoryFilter: "all",
-    activeProjectId: null,
     cashflowTableMode: "percent",
     goalSchemaMissingHeaders: [],
     investmentSchemaMissingHeaders: [],
@@ -37,10 +32,6 @@
     accountRoleSchemaMissingHeaders: [],
     expensePlanningSchemaMissingHeaders: [],
     creditCardSchemaMissingHeaders: [],
-    gratitudeSchemaMissingHeaders: [],
-    todoSchemaMissingHeaders: [],
-    habitSchemaMissingHeaders: [],
-    habitLogSchemaMissingHeaders: [],
     budgetSchemaMissingHeaders: [],
     sinkingFundSchemaMissingHeaders: [],
     insuranceSchemaMissingHeaders: [],
@@ -217,8 +208,7 @@
     if (recurringAdd) recurringAdd.disabled = isLoading || !store.isRecurringExpenseSheetReady();
     qs("#recurringExpenseList")?.setAttribute("aria-busy", String(isLoading));
     qsa("button[type='submit']").forEach((button) => {
-      if (button.closest(".data-form, .gratitude-form, .todo-add-form, .project-task-form, .habit-add-form")) button.disabled = isLoading;
-      if (button.closest(".habit-add-form")) button.disabled = isLoading || state.habitBusy || !store.isHabitSheetReady() || (qs("#habitForm").elements.frequency.value === "Interval" && !store.isHabitIntervalReady());
+      if (button.closest(".data-form")) button.disabled = isLoading;
     });
   }
 
@@ -241,7 +231,7 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol === "https:") {
-      navigator.serviceWorker.register("./sw.js?v=2.20.0").catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=2.21.0").catch(() => {});
     }
   }
 
@@ -335,25 +325,6 @@
     qs("#wealthList").addEventListener("change", handleWealthChange);
     qs("#goalList").addEventListener("click", handleListAction);
     qs("#buyWishList").addEventListener("click", handleListAction);
-    qsa(".today-tabs button").forEach((button) => {
-      button.addEventListener("click", () => {
-        state.todayTab = button.dataset.todayTab;
-        renderTodayTabs();
-      });
-    });
-    qs("#todayDate").addEventListener("change", (event) => {
-      state.todayDate = event.target.value || localIsoDate();
-      renderToday();
-    });
-    qs("#todayPreviousDay").addEventListener("click", () => changeTodayDate(-1));
-    qs("#todayNextDay").addEventListener("click", () => changeTodayDate(1));
-    qs("#todoForm").addEventListener("submit", submitTodo);
-    qs("#todoList").addEventListener("change", handleTodoChange);
-    qs("#todoList").addEventListener("click", handleTodoAction);
-    qs("#projectBackButton").addEventListener("click", closeProjectDetail);
-    qs("#projectTaskForm").addEventListener("submit", submitProjectTask);
-    qs("#projectTaskList").addEventListener("change", handleTodoChange);
-    qs("#projectTaskList").addEventListener("click", handleTodoAction);
     qs("#eventsMonth").addEventListener("change", (event) => changeEventsMonth(event.target.value));
     qs("#eventsPreviousMonth").addEventListener("click", () => changeEventsMonth(global.MonthlyEvents.shiftMonth(state.eventsMonth, -1)));
     qs("#eventsNextMonth").addEventListener("click", () => changeEventsMonth(global.MonthlyEvents.shiftMonth(state.eventsMonth, 1)));
@@ -361,37 +332,6 @@
     qs("#monthlyEventForm").addEventListener("submit", submitMonthlyEvent);
     qs("#eventCancelEdit").addEventListener("click", resetMonthlyEventForm);
     qs("#monthlyEventGroups").addEventListener("click", handleMonthlyEventAction);
-    qs("#habitForm").addEventListener("submit", submitHabit);
-    qs("#habitForm").elements.frequency.addEventListener("change", updateHabitTargetField);
-    qs("#habitList").addEventListener("click", handleHabitAction);
-    qsa("[data-habit-view]").forEach((button) => button.addEventListener("click", () => {
-      state.habitView = button.dataset.habitView;
-      renderHabits();
-    }));
-    qs("#habitPreviousPeriod").addEventListener("click", () => changeHabitPeriod(-1));
-    qs("#habitNextPeriod").addEventListener("click", () => changeHabitPeriod(1));
-    qs("#habitGoToday").addEventListener("click", () => { state.todayDate = localIsoDate(); renderToday(); });
-    qs("#habitYearSelect").addEventListener("change", (event) => {
-      selectHabitYear(Number(event.target.value));
-    });
-    qs("#gratitudeForm").addEventListener("submit", submitGratitude);
-    qs("#gratitudeForm").addEventListener("input", updateGratitudeProgressFromForm);
-    qs("#gratitudeForm").addEventListener("click", (event) => {
-      const clear = event.target.closest(".clear-gratitude");
-      if (!clear) return;
-      const card = clear.closest("[data-gratitude-slot]");
-      qs("select", card).value = "";
-      qs("textarea", card).value = "";
-      updateGratitudeProgressFromForm();
-    });
-    qs("#gratitudeHistory").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-gratitude-date]");
-      if (!button) return;
-      state.todayDate = button.dataset.gratitudeDate;
-      renderToday();
-      global.scrollTo({ top: 0, behavior: "smooth" });
-    });
-
     global.addEventListener("online", async () => {
       if (!store.isAuthorized()) return;
       try {
@@ -450,10 +390,6 @@
       state.accountRoleSchemaMissingHeaders = store.getMissingAccountRoleHeaders();
       state.expensePlanningSchemaMissingHeaders = store.getMissingExpensePlanningHeaders();
       state.creditCardSchemaMissingHeaders = store.getMissingCreditCardHeaders();
-      state.gratitudeSchemaMissingHeaders = store.getMissingGratitudeHeaders();
-      state.todoSchemaMissingHeaders = store.getMissingTodoHeaders();
-      state.habitSchemaMissingHeaders = store.getMissingHabitHeaders();
-      state.habitLogSchemaMissingHeaders = store.getMissingHabitLogHeaders();
       state.budgetSchemaMissingHeaders = store.getMissingBudgetHeaders();
       state.sinkingFundSchemaMissingHeaders = store.getMissingSinkingFundHeaders();
       state.insuranceSchemaMissingHeaders = store.getMissingInsuranceHeaders();
@@ -483,14 +419,15 @@
     ].forEach((id) => setText(id, id === "emergencyMonthsValue" ? "— เดือน" : "฿—"));
     setText("netWorthStatus", "รอเชื่อมต่อ");
     setText("netWorthChange", "เชื่อมต่อ Google เพื่อดูข้อมูลจริง");
-    ["recentTransactions", "transactionList", "recurringExpenseList", "wealthList", "goalPreview", "goalList", "buyWishList", "todoList", "projectTaskList", "habitList"].forEach((id) => {
+    ["recentTransactions", "transactionList", "recurringExpenseList", "wealthList", "goalPreview", "goalList", "buyWishList"].forEach((id) => {
       const container = document.getElementById(id);
       container.replaceChildren(emptyState());
     });
-    renderToday();
+    renderMonthlyEvents();
     renderCashflowTable([]);
     ["expenseBreakdownLegend", "incomeBreakdownLegend", "expenseBreakdownStack", "incomeBreakdownStack"].forEach((id) => qs(`#${id}`).replaceChildren());
     destroyCharts();
+    renderNetWorthChart();
   }
 
   function renderAll() {
@@ -500,7 +437,7 @@
     renderGoals();
     renderBuyWish();
     renderGoalsTabs();
-    renderToday();
+    renderMonthlyEvents();
   }
 
   function populateChartFilters() {
@@ -717,32 +654,50 @@
   function renderNetWorthChart() {
     state.charts.netWorth?.destroy();
     state.charts.netWorth = null;
-    const history = state.viewModel?.snapshots || [];
-    const empty = qs("#netWorthEmpty");
-    empty.hidden = history.length > 0;
-    if (!history.length || !global.Chart) return;
+    const year = Number(new Intl.DateTimeFormat("en", {
+      year: "numeric",
+      calendar: "gregory",
+      timeZone: config.TIME_ZONE || "Asia/Bangkok"
+    }).format(new Date()));
+    const rows = analytics.buildYearNetWorth(state.data?.snapshots, year);
+    const hasSnapshots = rows.some((row) => row.netWorth !== null);
+    const labels = rows.map((row) => formatDate(row.date, { month: "short" }));
+    const yearLabel = formatDate(rows[0].date, { year: "numeric", calendar: "buddhist" });
+    const canvas = qs("#netWorthChart");
+    setText("netWorthChartYear", `ความมั่งคั่งสุทธิรายเดือน · พ.ศ. ${yearLabel}`);
+    setText("netWorthChartNote", !state.viewModel
+      ? "เชื่อมต่อ Google เพื่อดูยอดความมั่งคั่งรายเดือน"
+      : hasSnapshots
+        ? "ยอดจาก Snapshot · ช่องว่างคือเดือนที่ยังไม่มีข้อมูล"
+        : "ยังไม่มี Snapshot ของปีนี้");
+    setText("netWorthChartData", rows.map((row, index) => {
+      return `${labels[index]}: ${row.netWorth === null ? "ไม่มีข้อมูล" : formatCurrency(row.netWorth)}`;
+    }).join(" · "));
+    if (!global.Chart) return;
 
     const options = baseChartOptions();
-    options.scales.y.display = false;
-    options.scales.x.ticks.maxTicksLimit = 8;
+    const axisFormat = new Intl.NumberFormat(config.LOCALE, { notation: "compact", maximumFractionDigits: 1 });
+    options.scales.x.ticks.autoSkip = false;
+    options.scales.x.ticks.maxRotation = 45;
+    options.scales.x.ticks.color = "#a4b8ae";
+    options.scales.y.beginAtZero = true;
+    options.scales.y.ticks.callback = (value) => `฿${axisFormat.format(value)}`;
+    options.scales.y.ticks.maxTicksLimit = 5;
+    if (!hasSnapshots) options.scales.y.display = false;
     options.plugins.tooltip.callbacks = {
       label: (context) => formatCurrency(context.raw)
     };
 
-    state.charts.netWorth = new global.Chart(qs("#netWorthChart"), {
-      type: "line",
+    state.charts.netWorth = new global.Chart(canvas, {
+      type: "bar",
       data: {
-        labels: history.map((row) => row.label),
+        labels,
         datasets: [{
-          data: history.map((row) => row.netWorth),
-          borderColor: "#e2c46d",
-          backgroundColor: "rgba(226,196,109,.10)",
-          borderWidth: 2,
-          pointBackgroundColor: "#e2c46d",
-          pointRadius: history.length <= 2 ? 4 : 2,
-          pointHoverRadius: 5,
-          fill: true,
-          tension: 0.32
+          data: rows.map((row) => row.netWorth),
+          backgroundColor: rows.map((row) => row.netWorth < 0 ? "#ee8077" : "#e2c46d"),
+          borderRadius: 4,
+          borderSkipped: false,
+          maxBarThickness: 74
         }]
       },
       options
@@ -1776,45 +1731,9 @@
     });
   }
 
-  function gratitudeDateKey(value) {
-    const date = analytics.parseDate(value);
-    return date ? localIsoDate(date) : String(value || "").slice(0, 10);
-  }
-
-  function changeTodayDate(dayDelta) {
-    const parts = String(state.todayDate || localIsoDate()).split("-").map(Number);
-    const date = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
-    date.setDate(date.getDate() + dayDelta);
-    state.todayDate = localIsoDate(date);
-    renderToday();
-  }
-
   function valueIsYes(value) {
     if (typeof value === "boolean") return value;
     return ["yes", "true", "1", "on", "ใช่"].includes(String(value ?? "").trim().toLowerCase());
-  }
-
-  function renderTodayTabs() {
-    qsa(".today-tabs button").forEach((button) => {
-      button.classList.toggle("is-active", button.dataset.todayTab === state.todayTab);
-    });
-    qs(".today-date-nav").hidden = state.todayTab === "events";
-    qsa("[data-today-panel]").forEach((panel) => {
-      const active = panel.dataset.todayPanel === state.todayTab;
-      panel.hidden = !active;
-      panel.classList.toggle("is-active", active);
-    });
-  }
-
-  function renderToday() {
-    const dateKey = state.todayDate || localIsoDate();
-    state.todayDate = dateKey;
-    qs("#todayDate").value = dateKey;
-    renderTodayTabs();
-    renderTodos();
-    renderHabits();
-    renderGratitude();
-    renderMonthlyEvents();
   }
 
   function eventDefaultDate() {
@@ -1999,698 +1918,6 @@
       else handleError(error);
     } finally {
       state.eventsBusy = false; renderMonthlyEvents();
-    }
-  }
-
-
-  function todoRowsForDate(dateKey) {
-    return (state.data?.todos || [])
-      .filter((row) => {
-        if (String(row.parent_todo_id || "").trim()) return false;
-        const startDate = String(row.date || "").slice(0, 10);
-        if (!startDate || startDate > dateKey) return false;
-        if (!valueIsYes(row.is_completed)) return true;
-        const completedDate = todoCompletedDate(row);
-        if (!completedDate) return startDate === dateKey;
-        return dateKey <= completedDate;
-      })
-      .sort((a, b) => {
-        const completedDifference = Number(todoIsCompletedOnDate(a, dateKey)) - Number(todoIsCompletedOnDate(b, dateKey));
-        if (completedDifference) return completedDifference;
-        const importantDifference = Number(valueIsYes(b.is_important)) - Number(valueIsYes(a.is_important));
-        if (importantDifference) return importantDifference;
-        const startDifference = String(a.date || "").slice(0, 10).localeCompare(String(b.date || "").slice(0, 10));
-        if (startDifference) return startDifference;
-        return Number(a._rowNumber || 0) - Number(b._rowNumber || 0);
-      });
-  }
-
-  function todoCompletedDate(row) {
-    if (!valueIsYes(row?.is_completed) || !row?.completed_at) return "";
-    const date = analytics.parseDate(row.completed_at);
-    return date ? localIsoDate(date) : String(row.completed_at).slice(0, 10);
-  }
-
-  function todoIsCompletedOnDate(row, dateKey) {
-    if (!valueIsYes(row?.is_completed)) return false;
-    const completedDate = todoCompletedDate(row);
-    if (completedDate) return completedDate === dateKey;
-    return String(row.date || "").slice(0, 10) === dateKey;
-  }
-
-  function renderTodos() {
-    const ready = store.isTodoSheetReady();
-    qs("#todoMigration").hidden = ready;
-    qsa("input, select, button", qs("#todoForm")).forEach((field) => { field.disabled = !ready; });
-    qsa("input, button", qs("#projectTaskForm")).forEach((field) => { field.disabled = !ready; });
-    const activeProject = getActiveProject();
-    if (state.activeProjectId && !activeProject) state.activeProjectId = null;
-    const showProject = Boolean(activeProject && ready);
-    qs("#todoOverview").hidden = showProject;
-    qs("#projectDetail").hidden = !showProject;
-    if (showProject) {
-      renderProjectDetail(activeProject);
-      return;
-    }
-    const container = qs("#todoList");
-    container.replaceChildren();
-    const rows = todoRowsForDate(state.todayDate);
-    const completedCount = rows.filter((row) => todoIsCompletedOnDate(row, state.todayDate)).length;
-    setText("todoSummary", `${completedCount}/${rows.length}`);
-    if (!ready) {
-      const empty = emptyState();
-      qs("strong", empty).textContent = "Todo ยังไม่พร้อม";
-      qs("p", empty).textContent = "ตรวจชีต Todos และเพิ่ม parent_todo_id ที่ J1 ตาม PROJECT_TODOS_MIGRATION.md";
-      container.appendChild(empty);
-      return;
-    }
-    if (!rows.length) {
-      const empty = emptyState();
-      qs("strong", empty).textContent = "ยังไม่มีสิ่งที่ต้องทำ";
-      qs("p", empty).textContent = "เพิ่มเรื่องงาน เรื่องส่วนตัว หรือโปรเจกของวันที่เลือกด้านบน";
-      container.appendChild(empty);
-      return;
-    }
-    [
-      { category: "เรื่องงาน", title: "เรื่องงาน", className: "work" },
-      { category: "เรื่องส่วนตัว", title: "เรื่องส่วนตัว", className: "personal" },
-      { category: "โปรเจก", title: "โปรเจก", className: "project" }
-    ].forEach((definition) => {
-      const groupRows = rows.filter((row) => row.category === definition.category);
-      const groupCompleted = groupRows.filter((row) => todoIsCompletedOnDate(row, state.todayDate)).length;
-      const group = createElement("section", `todo-group todo-group-${definition.className}`);
-      const heading = createElement("div", "todo-group-heading");
-      heading.append(
-        createElement("h3", "todo-group-title", definition.title),
-        createElement("span", "todo-group-count", `${groupCompleted}/${groupRows.length}`)
-      );
-      const list = createElement("div", "todo-group-items");
-
-      if (!groupRows.length) {
-        list.appendChild(createElement("p", "todo-group-empty", `ยังไม่มี${definition.title}ในวันนี้`));
-      }
-
-      groupRows.forEach((row) => list.appendChild(createTodoItem(row)));
-
-      group.append(heading, list);
-      container.appendChild(group);
-    });
-  }
-
-  function getActiveProject() {
-    if (!state.activeProjectId) return null;
-    return (state.data?.todos || []).find((row) => {
-      return String(row.todo_id || "") === state.activeProjectId
-        && String(row.category || "") === "โปรเจก"
-        && !String(row.parent_todo_id || "").trim();
-    }) || null;
-  }
-
-  function getProjectTasks(projectId) {
-    return (state.data?.todos || [])
-      .filter((row) => String(row.parent_todo_id || "").trim() === String(projectId || ""))
-      .sort((a, b) => {
-        const completedDifference = Number(valueIsYes(a.is_completed)) - Number(valueIsYes(b.is_completed));
-        if (completedDifference) return completedDifference;
-        const importantDifference = Number(valueIsYes(b.is_important)) - Number(valueIsYes(a.is_important));
-        if (importantDifference) return importantDifference;
-        return Number(a._rowNumber || 0) - Number(b._rowNumber || 0);
-      });
-  }
-
-  function createTodoItem(row, { projectTask = false } = {}) {
-    const completed = projectTask ? valueIsYes(row.is_completed) : todoIsCompletedOnDate(row, state.todayDate);
-    const important = valueIsYes(row.is_important);
-    const isProject = !projectTask && row.category === "โปรเจก";
-    const startDate = String(row.date || "").slice(0, 10);
-    const item = createElement("article", `todo-item${completed ? " is-completed" : ""}${important ? " is-important" : ""}${isProject ? " is-project" : ""}`);
-    const check = document.createElement("input");
-    check.type = "checkbox";
-    check.className = "todo-checkbox";
-    check.checked = completed;
-    check.dataset.todoRow = row._rowNumber;
-    check.setAttribute("aria-label", completed ? "ยกเลิกการทำเสร็จ" : "ทำเครื่องหมายว่าเสร็จแล้ว");
-    const star = createElement("button", `todo-star${important ? " is-active" : ""}`, "★");
-    star.type = "button";
-    star.dataset.todoStarRow = row._rowNumber;
-    star.setAttribute("aria-label", important ? "ยกเลิกดาวความสำคัญ" : "ใส่ดาวความสำคัญ");
-    const copy = createElement("div", "todo-copy");
-    if (isProject) {
-      const projectLink = createElement("button", "todo-project-link", row.task_text);
-      projectLink.type = "button";
-      projectLink.dataset.projectId = row.todo_id;
-      copy.append(projectLink);
-      const tasks = getProjectTasks(row.todo_id);
-      const done = tasks.filter((task) => valueIsYes(task.is_completed)).length;
-      copy.append(createElement("small", "project-task-count", `${done}/${tasks.length} งานย่อย · แตะเพื่อเปิด`));
-    } else {
-      copy.append(createElement("strong", "todo-task", row.task_text));
-    }
-    if (!projectTask && startDate && startDate < state.todayDate) {
-      const parsedStartDate = analytics.parseDate(startDate);
-      copy.append(createElement(
-        "small",
-        "todo-carryover",
-        `ค้างจาก ${formatDate(parsedStartDate, { day: "numeric", month: "short" })}`
-      ));
-    }
-    const actions = createElement("div", "todo-actions");
-    const edit = createElement("button", "text-button", "แก้");
-    edit.type = "button";
-    edit.dataset.todoEditRow = row._rowNumber;
-    const remove = createElement("button", "text-button danger", "ลบ");
-    remove.type = "button";
-    remove.dataset.todoDeleteRow = row._rowNumber;
-    actions.append(edit, remove);
-    item.append(check, star, copy, actions);
-    return item;
-  }
-
-  function renderProjectDetail(project) {
-    setText("projectDetailTitle", project.task_text || "โปรเจก");
-    const tasks = getProjectTasks(project.todo_id);
-    const completed = tasks.filter((row) => valueIsYes(row.is_completed)).length;
-    setText("projectProgress", `${completed}/${tasks.length}`);
-    const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
-    qs("#projectProgressBar").style.width = `${progress}%`;
-    const container = qs("#projectTaskList");
-    container.replaceChildren();
-    if (!tasks.length) {
-      const empty = emptyState();
-      qs("strong", empty).textContent = "ยังไม่มีงานย่อย";
-      qs("p", empty).textContent = "เพิ่มขั้นตอนที่ต้องทำของโปรเจกนี้ด้านบน";
-      container.appendChild(empty);
-      return;
-    }
-    tasks.forEach((row) => container.appendChild(createTodoItem(row, { projectTask: true })));
-  }
-
-  function closeProjectDetail() {
-    state.activeProjectId = null;
-    renderTodos();
-  }
-
-  async function submitTodo(event) {
-    event.preventDefault();
-    if (!ensureCanWrite()) return;
-    const form = event.currentTarget;
-    try {
-      setLoading(true);
-      await store.appendTodo({
-        date: state.todayDate,
-        category: form.elements.category.value,
-        task_text: form.elements.task_text.value,
-        is_important: form.elements.is_important.checked ? "Yes" : "No",
-        is_completed: "No",
-        parent_todo_id: ""
-      });
-      form.elements.task_text.value = "";
-      form.elements.is_important.checked = false;
-      await refreshData();
-      showToast("เพิ่มสิ่งที่ต้องทำแล้ว");
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function submitProjectTask(event) {
-    event.preventDefault();
-    if (!ensureCanWrite()) return;
-    const project = getActiveProject();
-    if (!project) return;
-    const form = event.currentTarget;
-    try {
-      setLoading(true);
-      await store.appendTodo({
-        date: state.todayDate,
-        category: "โปรเจก",
-        task_text: form.elements.task_text.value,
-        is_important: form.elements.is_important.checked ? "Yes" : "No",
-        is_completed: "No",
-        parent_todo_id: project.todo_id
-      });
-      form.reset();
-      await refreshData();
-      showToast("เพิ่มงานย่อยในโปรเจกแล้ว");
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function updateTodoRow(rowNumber, patch, successMessage) {
-    const row = (state.data?.todos || []).find((item) => item._rowNumber === rowNumber);
-    if (!row) return;
-    try {
-      setLoading(true);
-      await store.updateTodoRecord(rowNumber, row, patch);
-      await refreshData();
-      if (successMessage) showToast(successMessage);
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function handleTodoChange(event) {
-    const checkbox = event.target.closest("[data-todo-row]");
-    if (!checkbox) return;
-    const completed = checkbox.checked;
-    const rowNumber = Number(checkbox.dataset.todoRow);
-    const row = (state.data?.todos || []).find((item) => item._rowNumber === rowNumber);
-    if (!row) return;
-    const isTopLevelProject = row.category === "โปรเจก" && !String(row.parent_todo_id || "").trim();
-    const openProjectTasks = isTopLevelProject
-      ? getProjectTasks(row.todo_id).filter((task) => !valueIsYes(task.is_completed))
-      : [];
-    if (completed && openProjectTasks.length && !global.confirm(`โปรเจกนี้ยังมีงานย่อยค้าง ${openProjectTasks.length} รายการ ต้องการปิดโปรเจกหรือไม่?`)) {
-      checkbox.checked = false;
-      return;
-    }
-    updateTodoRow(rowNumber, {
-      is_completed: completed ? "Yes" : "No",
-      completed_at: completed ? new Date().toISOString() : ""
-    }, completed ? "ทำรายการนี้เสร็จแล้ว" : "ย้ายกลับเป็นงานที่ยังไม่เสร็จ");
-  }
-
-  async function handleTodoAction(event) {
-    const projectLink = event.target.closest("[data-project-id]");
-    if (projectLink) {
-      state.activeProjectId = projectLink.dataset.projectId;
-      renderTodos();
-      qs("#projectDetail").scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    const star = event.target.closest("[data-todo-star-row]");
-    const edit = event.target.closest("[data-todo-edit-row]");
-    const remove = event.target.closest("[data-todo-delete-row]");
-    const rowNumber = Number(star?.dataset.todoStarRow || edit?.dataset.todoEditRow || remove?.dataset.todoDeleteRow);
-    if (!rowNumber) return;
-    const row = (state.data?.todos || []).find((item) => item._rowNumber === rowNumber);
-    if (!row) return;
-    if (star) {
-      await updateTodoRow(rowNumber, { is_important: valueIsYes(row.is_important) ? "No" : "Yes" });
-      return;
-    }
-    if (edit) {
-      const value = global.prompt("แก้ไขสิ่งที่ต้องทำ", row.task_text || "");
-      if (value === null || !value.trim() || value.trim() === row.task_text) return;
-      await updateTodoRow(rowNumber, { task_text: value.trim() }, "แก้ไข Todo แล้ว");
-      return;
-    }
-    const childRows = row.category === "โปรเจก" && !String(row.parent_todo_id || "").trim()
-      ? getProjectTasks(row.todo_id)
-      : [];
-    const deleteMessage = childRows.length
-      ? `ลบโปรเจก “${row.task_text}” พร้อมงานย่อย ${childRows.length} รายการหรือไม่?`
-      : `ลบ “${row.task_text}” หรือไม่?`;
-    if (!global.confirm(deleteMessage)) return;
-    try {
-      setLoading(true);
-      const rowNumbers = [...childRows.map((item) => item._rowNumber), rowNumber].sort((a, b) => b - a);
-      for (const targetRowNumber of rowNumbers) await store.deleteTodo(targetRowNumber);
-      if (row.todo_id === state.activeProjectId) state.activeProjectId = null;
-      await refreshData();
-      showToast(childRows.length ? "ลบโปรเจกและงานย่อยแล้ว" : "ลบ Todo แล้ว");
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const HABIT_FREQUENCY_LABELS = {
-    Daily: "ทุกวัน",
-    Weekly: "ทุกสัปดาห์",
-    Monthly: "ทุกเดือน",
-    Yearly: "ทุกปี",
-    Interval: "ทุก N วัน"
-  };
-
-  function updateHabitTargetField() {
-    const form = qs("#habitForm"), frequency = form.elements.frequency.value;
-    const interval = frequency === "Interval";
-    const ready = store.isHabitSheetReady() && (!interval || store.isHabitIntervalReady());
-    form.classList.toggle("is-interval", interval);
-    qs(".habit-target-field", form).hidden = interval;
-    qs(".habit-interval-field", form).hidden = !interval;
-    qs(".habit-start-field", form).hidden = !interval;
-    form.elements.interval_days.disabled = !interval || !ready || state.habitBusy;
-    form.elements.start_date.disabled = !interval || !ready || state.habitBusy;
-    if (!form.elements.start_date.value) form.elements.start_date.value = localIsoDate();
-    qs("button[type='submit']", form).disabled = !ready || state.habitBusy;
-    qs("#habitIntervalHint").hidden = !interval;
-    qs("#habitIntervalMigration").hidden = !interval || !store.isHabitSheetReady() || store.isHabitIntervalReady();
-    const input = form.elements.target_count;
-    input.max = global.HabitTracker.LIMITS[frequency];
-    input.disabled = frequency === "Daily" || interval || !ready || state.habitBusy;
-    if (frequency === "Daily" || interval) input.value = "1";
-    else if (Number(input.value) > Number(input.max)) input.value = input.max;
-  }
-
-  function selectHabitYear(year) {
-    if (!Number.isInteger(year) || year < 1900 || year > 9998) return;
-    const parsed = global.HabitTracker.date(state.todayDate);
-    const month = parsed.getUTCMonth(), last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    state.todayDate = new Date(Date.UTC(year, month, Math.min(parsed.getUTCDate(), last))).toISOString().slice(0, 10);
-    renderToday();
-  }
-
-  function populateHabitYears(rows, logs) {
-    const current = Number(localIsoDate().slice(0, 4)), selected = Number(state.todayDate.slice(0, 4));
-    const years = new Set([selected, ...Array.from({ length: 7 }, (_, i) => current - 5 + i)]);
-    rows.map(global.HabitTracker.startDate).concat(logs.map(global.HabitTracker.logDate)).filter(Boolean).forEach((day) => years.add(Number(day.slice(0, 4))));
-    const select = qs("#habitYearSelect"); select.replaceChildren();
-    [...years].filter((year) => year >= 1900 && year <= 9998).sort((a, b) => b - a).forEach((year) => {
-      const option = createElement("option", "", `${year + 543} (${year})`); option.value = year; select.appendChild(option);
-    });
-    select.value = String(selected);
-  }
-
-  function renderHabitYear(rows, logs, now) {
-    const year = Number(state.todayDate.slice(0, 4)), container = qs("#habitList");
-    const models = rows.map((habit) => global.HabitYear.model(habit, logs, year, now));
-    const overall = global.HabitYear.aggregate(models), metrics = qsa(".habit-metrics article");
-    setText("habitTodayLabel", "บันทึกปีที่เลือก"); setText("habitTodayMetric", `${overall.completedDays} ครั้ง`);
-    qs("small", metrics[0]).textContent = "นับแยก Habit และวันที่บันทึก";
-    qs("span", metrics[1]).textContent = "อัตราสำเร็จเฉลี่ย";
-    setText("habitWeekMetric", overall.percent === null ? "—" : `${overall.percent}%`);
-    qs("small", metrics[1]).textContent = "เฉลี่ยแต่ละ Habit ที่ถึงกำหนดแล้ว";
-    qs("span", metrics[2]).textContent = "Habit ที่ติดตาม"; setText("habitStreakMetric", String(rows.length));
-    setText("habitStreakName", `ภาพรวมปี ${year + 543}`);
-    setText("habitTrackerTitle", "ภาพรวมทั้งปี"); setText("habitSummary", `${rows.length} Habit`);
-    container.className = "habit-list habit-year-list";
-    const monthNames = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-    const weekdayNames = ["จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.", "อา."];
-    const frequencyUnits = { Weekly: "สัปดาห์", Monthly: "เดือน", Yearly: "ปี" };
-    const statusNames = { done: "ทำแล้ว", miss: "ถึงกำหนดแต่ไม่ได้ทำ", pending: "วันนี้ยังไม่ได้ทำ", off: "วันพักหรือก่อนวันเริ่ม", future: "วันในอนาคต" };
-    rows.forEach((habit, index) => {
-      const model = models[index], result = model.summary;
-      const card = createElement("article", "habit-year-card"); card.dataset.yearHabit = habit._rowNumber;
-      card.style.setProperty("--habit-color", model.color); card.style.setProperty("--year-weeks", model.columns);
-      const heading = createElement("div", "habit-year-heading"), name = createElement("div", "habit-year-name");
-      const frequency = habit.frequency === "Interval" ? `ทุก ${habit.interval_days} วัน${Number(habit.interval_days) === 2 ? " · วันเว้นวัน" : ""}` : habit.frequency === "Daily" ? "ทุกวัน" : `${global.HabitTracker.target(habit)} ครั้ง/${frequencyUnits[habit.frequency]}`;
-      name.append(createElement("h3", "", habit.habit_name), createElement("small", "", frequency));
-      const rate = createElement("div", "habit-year-rate");
-      rate.append(createElement("strong", "", result.percent === null ? "—" : `${result.percent}%`), createElement("small", "", `${result.done}/${result.goal} ${result.unit}`));
-      if (result.pending) rate.appendChild(createElement("small", "", `รอประเมิน ${result.pending} รอบ`));
-      heading.append(name, rate); card.appendChild(heading);
-      const chart = createElement("div", "habit-year-chart"), rail = createElement("div", "habit-year-weekdays"); rail.setAttribute("aria-hidden", "true");
-      weekdayNames.forEach((label) => rail.appendChild(createElement("span", "", label)));
-      const plot = createElement("div", "habit-year-plot"), months = createElement("div", "habit-year-months"); months.setAttribute("aria-hidden", "true");
-      model.months.forEach(({ month, column }, i) => {
-        const label = createElement("span", "", monthNames[month]), next = model.months[i + 1]?.column ?? model.columns;
-        label.style.gridColumn = `${column + 1} / span ${Math.max(1, next - column)}`; months.appendChild(label);
-      });
-      const matrix = createElement("div", "habit-year-matrix"); matrix.setAttribute("role", "img");
-      matrix.setAttribute("aria-label", `${habit.habit_name} ปี ${year + 543}: ${result.done}/${result.goal} ${result.unit} สำเร็จ ${result.percent ?? "ยังไม่มีข้อมูล"}${result.percent === null ? "" : " เปอร์เซ็นต์"}; แถวจันทร์ถึงอาทิตย์ ใช้ปุ่มดูและบันทึกเพื่อเปิดรายละเอียดรายวัน`);
-      model.weeks.forEach((week) => week.forEach((cell) => {
-        const tile = createElement("span", `habit-year-cell ${cell?.status || "outside"}`); tile.setAttribute("aria-hidden", "true");
-        if (cell) { tile.dataset.yearDate = cell.date; tile.title = `${habit.habit_name} · ${formatDate(new Date(`${cell.date}T12:00:00`))} · ${statusNames[cell.status]} · เปิดสัปดาห์นี้`; }
-        matrix.appendChild(tile);
-      }));
-      plot.append(months, matrix); chart.append(rail, plot); card.appendChild(chart);
-      const footer = createElement("div", "habit-year-footer");
-      footer.appendChild(createElement("small", "", model.invalidSchedule ? "ตรวจระยะห่างและวันเริ่มในชีต" : `จันทร์ → อาทิตย์ · บันทึก ${result.completedDays} วัน`));
-      const open = createElement("button", "text-button habit-year-open", "ดู / บันทึก"); open.type = "button";
-      const focusDate = year === Number(now.slice(0, 4)) ? now : state.todayDate;
-      open.dataset.yearOpen = focusDate; open.disabled = state.habitBusy;
-      open.setAttribute("aria-label", `ดูหรือบันทึกรายวัน ${habit.habit_name}`); footer.appendChild(open); card.appendChild(footer); container.appendChild(card);
-    });
-    const legend = createElement("div", "habit-year-legend");
-    [["done", "ทำแล้ว · สีประจำ Habit"], ["miss", "ถึงกำหนดแต่ไม่ได้ทำ"], ["off", "วันพัก / ยังไม่เริ่ม"], ["pending", "วันนี้ยังไม่ทำ"], ["future", "วันอนาคต"]].forEach(([status, text]) => {
-      const item = createElement("span", ""); item.append(createElement("i", `habit-year-cell ${status}`), document.createTextNode(text)); legend.appendChild(item);
-    });
-    container.appendChild(legend);
-    container.appendChild(createElement("p", "habit-tracker-note", "วันพักไม่อยู่ในตัวหาร · รายสัปดาห์/เดือน/ปีนับรอบที่สิ้นสุดในปีที่เลือก รอบปัจจุบันที่ยังไม่ครบเป้ารอประเมิน · แตะช่องเพื่อเปิดรายละเอียดสัปดาห์นั้น"));
-  }
-
-  function changeHabitPeriod(delta) {
-    if (state.habitView === "year") { selectHabitYear(Number(state.todayDate.slice(0, 4)) + delta); return; }
-    if (state.habitView === "week") state.todayDate = global.HabitTracker.shift(state.todayDate, 7 * delta);
-    else {
-      const parsed = global.HabitTracker.date(state.todayDate);
-      const last = new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth() + delta + 1, 0));
-      state.todayDate = new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth() + delta, Math.min(parsed.getUTCDate(), last.getUTCDate()))).toISOString().slice(0, 10);
-    }
-    renderToday();
-  }
-
-  function renderHabits() {
-    const tracker = global.HabitTracker, now = localIsoDate();
-    const ready = store.isHabitSheetReady();
-    qs("#habitMigration").hidden = ready;
-    qsa("input, select, button", qs("#habitForm")).forEach((field) => { field.disabled = !ready || state.habitBusy; });
-    updateHabitTargetField();
-    const container = qs("#habitList");
-    container.replaceChildren();
-    const rows = (state.data?.habits || []).filter((row) => {
-      return (row.active === "" || row.active == null || valueIsYes(row.active)) && HABIT_FREQUENCY_LABELS[row.frequency];
-    });
-    const logs = state.data?.habitLogs || [], dates = tracker.days(state.todayDate, state.habitView);
-    const month = state.habitView === "month";
-    const year = state.habitView === "year";
-    if (year) populateHabitYears(rows, logs);
-    qs("#habitPeriodLabel").hidden = year;
-    qs("#habitYearSelect").hidden = !year;
-    qs(".habit-tracker-scroll").classList.toggle("is-year", year);
-    const metricCards = qsa(".habit-metrics article");
-    qs("span", metricCards[1]).textContent = "อัตราสำเร็จสัปดาห์ที่เลือก";
-    qs("small", metricCards[0]).textContent = "Habit ที่บันทึกในวันนั้น";
-    qs("small", metricCards[1]).textContent = "รายวัน/ทุก N วันถึงวันนี้ + เป้ารายสัปดาห์";
-    qs("span", metricCards[2]).textContent = "ต่อเนื่องสูงสุด · รายวัน";
-    qs(".habit-tracker-heading p").textContent = year ? "1 ช่อง = 1 วัน · 1 คอลัมน์ = 1 สัปดาห์ · เรียงซ้ายไปขวาตลอดปี" : "แตะช่องเพื่อบันทึกหรือยกเลิกในแต่ละวัน";
-    qs(".habit-legend").hidden = year;
-    qs(".habit-tracker-panel > .habit-tracker-note").hidden = year;
-    const summary = tracker.weekSummary(rows, logs, state.todayDate, now);
-    const selectedRows = rows.filter((h) => h.frequency === "Interval" ? tracker.isDue(h, state.todayDate) : !tracker.startDate(h) || tracker.startDate(h) <= state.todayDate);
-    setText("habitTodayLabel", state.todayDate === now ? "ทำสำเร็จวันนี้" : "ทำสำเร็จวันที่เลือก");
-    setText("habitTodayMetric", state.todayDate > now ? "—" : `${selectedRows.filter((h) => tracker.completed(h, logs, state.todayDate)).length}/${selectedRows.length}`);
-    setText("habitWeekMetric", summary.goal ? `${summary.percent}%` : "—");
-    setText("habitSummary", `สัปดาห์ ${summary.done}/${summary.goal}`);
-    const dailyRuns = rows.filter((h) => h.frequency === "Daily").map((h) => ({ habit: h, streak: tracker.streak(h, logs, state.todayDate, now) })).sort((a, b) => b.streak - a.streak);
-    setText("habitStreakMetric", `${dailyRuns[0]?.streak || 0} วัน`);
-    setText("habitStreakName", dailyRuns[0]?.streak ? dailyRuns[0].habit.habit_name : "เริ่มต้นทีละวัน");
-    const displayDate = (key) => formatDate(new Date(`${key}T12:00:00`), { day: "numeric", month: "short" });
-    setText("habitPeriodLabel", month ? formatDate(new Date(`${state.todayDate}T12:00:00`), { month: "long", year: "numeric" }) : `${displayDate(dates[0])} – ${displayDate(dates.at(-1))}`);
-    setText("habitTrackerTitle", year ? "ภาพรวมทั้งปี" : month ? "ภาพรวมเดือน" : "ภาพรวม 7 วัน");
-    qsa("[data-habit-view]").forEach((button) => {
-      const active = button.dataset.habitView === state.habitView;
-      button.classList.toggle("is-active", active); button.setAttribute("aria-selected", String(active));
-    });
-    container.className = `habit-list habit-grid${month ? " is-month" : ""}`;
-    container.style.setProperty("--habit-days", dates.length);
-    if (!ready || !rows.length) {
-      const empty = emptyState();
-      qs("strong", empty).textContent = ready ? "ยังไม่มี Habit" : "Habit ยังไม่พร้อม";
-      qs("p", empty).textContent = ready ? "เพิ่มกิจวัตรที่ต้องการทำเป็นประจำด้านบน" : "ตรวจ Header ตาม HABIT_TRACKER_MIGRATION.md แล้วกดซิงก์อีกครั้ง";
-      if (year) { renderHabitYear([], [], now); container.replaceChildren(); }
-      container.appendChild(empty); return;
-    }
-    if (year) { renderHabitYear(rows, logs, now); return; }
-    const header = createElement("div", "habit-tracker-row habit-tracker-header");
-    header.appendChild(createElement("div", "habit-tracker-name", "Habit"));
-    const weekdays = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
-    dates.forEach((day) => {
-      const head = createElement("div", `habit-day-head${day === now ? " is-today" : ""}`);
-      head.append(createElement("span", "", weekdays[tracker.date(day).getUTCDay()]), createElement("strong", "", String(Number(day.slice(-2)))));
-      header.appendChild(head);
-    });
-    header.appendChild(createElement("div", "habit-row-summary", "สรุป"));
-    container.appendChild(header);
-    const units = { Daily: "วัน", Weekly: "สัปดาห์", Monthly: "เดือน", Yearly: "ปี", Interval: "รอบ" };
-    const statuses = { done: ["✓", "ทำแล้ว"], miss: ["×", "ไม่ได้ทำ"], pending: ["○", "วันนี้ยังไม่กด"], off: ["—", "ไม่มีกำหนด"], future: ["", "วันในอนาคต"] };
-    rows.forEach((habit) => {
-      const row = createElement("div", "habit-tracker-row");
-      const copy = createElement("div", "habit-tracker-name");
-      const result = tracker.progress(habit, logs, state.todayDate, state.habitView, now);
-      const run = tracker.streak(habit, logs, state.todayDate, now);
-      const targetLabel = habit.frequency === "Interval" ? tracker.hasSchedule(habit) ? `ทุก ${habit.interval_days} วัน${Number(habit.interval_days) === 2 ? " · วันเว้นวัน" : ""}` : "ตรวจระยะห่าง/วันเริ่มในชีต" : habit.frequency === "Daily" ? "ทุกวัน" : `${tracker.target(habit)} ครั้ง/${units[habit.frequency]}`;
-      const compactProgress = createElement("small", "habit-row-progress", `${result.done}/${result.goal} · 🔥 ${run}`);
-      compactProgress.title = `ต่อเนื่อง ${run} ${units[habit.frequency]}`;
-      compactProgress.setAttribute("aria-label", `${result.done}/${result.goal} · ต่อเนื่อง ${run} ${units[habit.frequency]}`);
-      copy.append(createElement("strong", "", habit.habit_name), createElement("small", "", targetLabel), compactProgress);
-      const archive = createElement("button", "habit-archive", "พัก");
-      archive.type = "button"; archive.dataset.habitArchiveRow = habit._rowNumber;
-      archive.disabled = state.habitBusy;
-      archive.setAttribute("aria-label", `พัก Habit ${habit.habit_name}`);
-      copy.appendChild(archive); row.appendChild(copy);
-      dates.forEach((day) => {
-        const status = tracker.cell(habit, logs, day, now);
-        const wrapper = createElement("div", `habit-day-cell${day === now ? " is-today" : ""}`);
-        const button = createElement("button", `habit-status ${status}`, statuses[status][0]);
-        button.type = "button"; button.dataset.habitRow = habit._rowNumber; button.dataset.habitDate = day;
-        button.dataset.completed = String(status === "done");
-        button.disabled = state.habitBusy || status === "future" || (tracker.startDate(habit) && day < tracker.startDate(habit) && status !== "done") || (habit.frequency === "Interval" && (!tracker.isDue(habit, day) || !store.isHabitIntervalReady()) && status !== "done");
-        const label = `${habit.habit_name} · ${displayDate(day)} · ${statuses[status][1]}${status === "off" && !button.disabled ? " · แตะเพื่อบันทึก" : ""}`;
-        button.setAttribute("aria-label", label); button.setAttribute("aria-pressed", String(status === "done")); button.title = label;
-        wrapper.appendChild(button); row.appendChild(wrapper);
-      });
-      const tail = createElement("div", "habit-row-summary");
-      tail.append(createElement("strong", "", `${result.done}/${result.goal}`), createElement("small", "", result.goal ? `${Math.min(100, Math.round(result.done / result.goal * 100))}%` : "—"), createElement("small", "", `ต่อเนื่อง ${run} ${units[habit.frequency]}`));
-      row.appendChild(tail); container.appendChild(row);
-    });
-  }
-
-  async function submitHabit(event) {
-    event.preventDefault();
-    if (!ensureCanWrite() || state.habitBusy) return;
-    const form = event.currentTarget;
-    try {
-      state.habitBusy = true; setLoading(true);
-      const frequency = form.elements.frequency.value;
-      await store.appendHabit({ habit_name: form.elements.habit_name.value, frequency, target_count: ["Daily", "Interval"].includes(frequency) ? 1 : form.elements.target_count.value, interval_days: frequency === "Interval" ? form.elements.interval_days.value : "", start_date: frequency === "Interval" ? form.elements.start_date.value : "", active: "Yes" });
-      form.elements.habit_name.value = "";
-      await refreshData(); showToast("เพิ่ม Habit แล้ว");
-    } catch (error) { handleError(error); }
-    finally { state.habitBusy = false; setLoading(false); renderHabits(); }
-  }
-
-  async function handleHabitAction(event) {
-    const yearDay = event.target.closest("[data-year-date], [data-year-open]");
-    if (yearDay && !state.habitBusy) {
-      state.todayDate = yearDay.dataset.yearDate || yearDay.dataset.yearOpen;
-      state.habitView = "week";
-      const habitRow = yearDay.closest("[data-year-habit]")?.dataset.yearHabit;
-      renderToday();
-      const target = Array.from(qsa("[data-habit-row]", qs("#habitList"))).find((item) => item.dataset.habitRow === habitRow && item.dataset.habitDate === state.todayDate);
-      if (target) { target.scrollIntoView({ block: "center", behavior: "smooth" }); if (!target.disabled) target.focus({ preventScroll: true }); }
-      return;
-    }
-    const button = event.target.closest("[data-habit-row], [data-habit-archive-row]");
-    if (!button || button.disabled || state.habitBusy || !ensureCanWrite()) return;
-    const rowNumber = Number(button.dataset.habitRow || button.dataset.habitArchiveRow);
-    const habit = (state.data?.habits || []).find((item) => item._rowNumber === rowNumber);
-    if (!habit) return;
-    const archive = button.dataset.habitArchiveRow !== undefined;
-    if (archive && !global.confirm(`พัก Habit “${habit.habit_name}” หรือไม่?\nประวัติที่ทำไว้จะยังคงอยู่`)) return;
-    const completed = button.dataset.completed !== "true";
-    const scroll = qs(".habit-tracker-scroll"), scrollLeft = scroll.scrollLeft;
-    try {
-      state.habitBusy = true; setLoading(true);
-      qsa("button", qs("#habitList")).forEach((item) => { item.disabled = true; });
-      if (archive) await store.archiveHabit(rowNumber, habit);
-      else await store.setHabitCompletion(habit, button.dataset.habitDate, completed);
-      await refreshData();
-      showToast(archive ? "พัก Habit แล้ว" : completed ? "บันทึก Habit แล้ว" : "ยกเลิก Habit วันที่เลือกแล้ว");
-    } catch (error) { handleError(error); }
-    finally {
-      state.habitBusy = false; setLoading(false); renderHabits(); scroll.scrollLeft = scrollLeft;
-      const restored = Array.from(qsa("[data-habit-row]", qs("#habitList"))).find((item) => Number(item.dataset.habitRow) === rowNumber && item.dataset.habitDate === button.dataset.habitDate);
-      if (restored && !restored.disabled) restored.focus({ preventScroll: true });
-    }
-  }
-
-  function gratitudeRowsForDate(dateKey) {
-    return (state.data?.gratitude || [])
-      .filter((row) => gratitudeDateKey(row.date) === dateKey)
-      .sort((a, b) => Number(a.slot) - Number(b.slot));
-  }
-
-  function updateGratitudeProgressFromForm() {
-    const form = qs("#gratitudeForm");
-    if (!form) return;
-    let filled = 0;
-    for (let slot = 1; slot <= 3; slot += 1) {
-      if (String(form.elements[`gratitude_text_${slot}`]?.value || "").trim()) filled += 1;
-    }
-    setText("gratitudeProgress", `${filled}/3`);
-    qs("#gratitudeProgress").classList.toggle("is-complete", filled === 3);
-  }
-
-  function renderGratitude() {
-    const form = qs("#gratitudeForm");
-    if (!form) return;
-    const dateKey = state.todayDate || localIsoDate();
-    const ready = store.isGratitudeSheetReady();
-    qs("#gratitudeMigration").hidden = ready;
-    qsa("select, textarea, button[type='submit']", form).forEach((field) => {
-      field.disabled = !ready;
-    });
-    qsa(".clear-gratitude", form).forEach((button) => { button.disabled = !ready; });
-
-    const rows = gratitudeRowsForDate(dateKey);
-    for (let slot = 1; slot <= 3; slot += 1) {
-      const row = rows.find((item) => Number(item.slot) === slot);
-      form.elements[`category_${slot}`].value = row?.category || "";
-      form.elements[`gratitude_text_${slot}`].value = row?.gratitude_text || "";
-    }
-    updateGratitudeProgressFromForm();
-    renderGratitudeHistory();
-  }
-
-  function renderGratitudeHistory() {
-    const container = qs("#gratitudeHistory");
-    container.replaceChildren();
-    const grouped = new Map();
-    (state.data?.gratitude || []).forEach((row) => {
-      const dateKey = gratitudeDateKey(row.date);
-      if (!dateKey || !String(row.gratitude_text || "").trim()) return;
-      if (!grouped.has(dateKey)) grouped.set(dateKey, []);
-      grouped.get(dateKey).push(row);
-    });
-    const days = [...grouped.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-    if (!days.length) {
-      const empty = createElement("div", "empty-state");
-      empty.append(
-        createElement("span", "", "♡"),
-        createElement("strong", "", "ยังไม่มีบันทึกขอบคุณ"),
-        createElement("p", "", "เริ่มบันทึกสิ่งดี ๆ ของวันนี้ได้ด้านบน")
-      );
-      container.appendChild(empty);
-      return;
-    }
-    days.forEach(([dateKey, rows]) => {
-      const button = createElement("button", "gratitude-history-item");
-      button.type = "button";
-      button.dataset.gratitudeDate = dateKey;
-      const date = analytics.parseDate(dateKey);
-      const categories = [...new Set(rows.map((row) => row.category).filter(Boolean))];
-      const preview = rows
-        .sort((a, b) => Number(a.slot) - Number(b.slot))
-        .map((row) => row.gratitude_text)
-        .join(" · ");
-      const copy = createElement("span", "gratitude-history-copy");
-      copy.append(
-        createElement("strong", "", formatDate(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })),
-        createElement("small", "", `${categories.join(", ") || "ไม่ระบุหมวด"} · ${preview}`)
-      );
-      button.append(copy, createElement("span", "gratitude-history-count", `${rows.length}/3`));
-      container.appendChild(button);
-    });
-  }
-
-  async function submitGratitude(event) {
-    event.preventDefault();
-    if (!ensureCanWrite()) return;
-    const form = event.currentTarget;
-    const entries = [];
-    for (let slot = 1; slot <= 3; slot += 1) {
-      const category = form.elements[`category_${slot}`].value;
-      const gratitudeText = form.elements[`gratitude_text_${slot}`].value.trim();
-      if ((category && !gratitudeText) || (!category && gratitudeText)) {
-        showToast(`เรื่องที่ ${slot} ต้องเลือกหมวดหมู่และกรอกข้อความให้ครบ`, "error");
-        return;
-      }
-      entries.push({ slot, category, gratitude_text: gratitudeText });
-    }
-    const filled = entries.filter((entry) => entry.gratitude_text).length;
-    if (!filled && gratitudeRowsForDate(state.todayDate).length) {
-      if (!global.confirm("ลบคำขอบคุณทั้งหมดของวันที่เลือกหรือไม่?")) return;
-    }
-    try {
-      setLoading(true);
-      await store.saveDailyGratitude(state.todayDate, entries);
-      await refreshData();
-      showToast(filled ? `บันทึกคำขอบคุณ ${filled}/3 เรื่องแล้ว` : "ลบคำขอบคุณของวันที่เลือกแล้ว");
-    } catch (error) {
-      handleError(error);
-    } finally {
-      setLoading(false);
     }
   }
 

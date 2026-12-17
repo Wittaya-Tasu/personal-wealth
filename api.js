@@ -21,14 +21,6 @@
   const INSURANCE_HEADERS = ["policy_id", "policy_name", "insurance_type", "insurer", "coverage_amount", "annual_premium", "start_date", "renewal_date", "end_date", "insured_person", "status", "note", "created_at", "updated_at"];
   const RETIREMENT_HEADERS = ["retirement_id", "plan_name", "birth_date", "retirement_age", "monthly_expense_today", "inflation_rate", "expected_return", "withdrawal_rate", "monthly_contribution", "status", "note", "created_at", "updated_at"];
   const BUY_WISH_HEADERS = ["wish_id", "name", "category", "target_price", "progress_source", "saved_amount", "linked_account", "target_date", "priority", "product_url", "note", "status", "created_at", "updated_at"];
-  const GRATITUDE_HEADERS = ["gratitude_id", "date", "slot", "category", "gratitude_text", "created_at", "updated_at"];
-  const TODO_HEADERS = ["todo_id", "date", "category", "task_text", "is_important", "is_completed", "completed_at", "created_at", "updated_at", "parent_todo_id"];
-  const HABIT_HEADERS = ["habit_id", "habit_name", "frequency", "active", "created_at", "updated_at", "target_count"];
-  const HABIT_INTERVAL_HEADERS = ["interval_days", "start_date"];
-  const HABIT_LOG_HEADERS = ["habit_log_id", "habit_id", "period_key", "completed_date", "completed_at", "created_at", "updated_at"];
-  const GRATITUDE_CATEGORIES = new Set(["คน", "ตัวเอง", "สัตว์", "สิ่งของ", "สถานที่", "เหตุการณ์", "ประสบการณ์", "อื่น ๆ"]);
-  const TODO_CATEGORIES = new Set(["เรื่องงาน", "เรื่องส่วนตัว", "โปรเจก"]);
-  const HABIT_FREQUENCIES = new Set(["Daily", "Weekly", "Monthly", "Yearly", "Interval"]);
   const ACCOUNT_ROLES = new Set(["General", "Spending", "Emergency", "SinkingFund", "Investment"]);
   const EXPENSE_GROUPS = new Set(["Personal", "Family", "HomeDebt", "Health", "Protection"]);
   const SINKING_FUND_SOURCES = new Set(["Manual", "Account"]);
@@ -342,25 +334,6 @@
     return ["yes", "true", "1", "on", "ใช่"].includes(String(value ?? "").trim().toLowerCase());
   }
 
-  function habitPeriodKey(dateValue, frequency) {
-    const match = String(dateValue || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!match) throw new Error("วันที่ Habit ไม่ถูกต้อง");
-    if (!HABIT_FREQUENCIES.has(frequency)) throw new Error("ความถี่ Habit ไม่ถูกต้อง");
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (frequency === "Daily") return `${match[1]}-${match[2]}-${match[3]}`;
-    if (frequency === "Monthly") return `${match[1]}-${match[2]}`;
-    if (frequency === "Yearly") return match[1];
-    const date = new Date(Date.UTC(year, month - 1, day));
-    const weekday = date.getUTCDay() || 7;
-    date.setUTCDate(date.getUTCDate() + 4 - weekday);
-    const isoYear = date.getUTCFullYear();
-    const yearStart = new Date(Date.UTC(isoYear, 0, 1));
-    const week = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
-    return `${isoYear}-W${String(week).padStart(2, "0")}`;
-  }
-
   class GoogleSheetsStore {
     constructor(config) {
       this.config = config;
@@ -370,10 +343,6 @@
       this.sheetIds = {};
       this.initialized = false;
       this.currentData = null;
-      this.gratitudeLoadError = null;
-      this.todoLoadError = null;
-      this.habitLoadError = null;
-      this.habitLogLoadError = null;
       this.budgetLoadError = null;
       this.sinkingFundLoadError = null;
       this.insuranceLoadError = null;
@@ -527,8 +496,9 @@
     }
 
     async loadAll() {
-      const optionalKeys = new Set(["gratitude", "todos", "habits", "habitLogs", "budgets", "sinkingFunds", "insurancePolicies", "retirementPlans", "buyWish", "monthlyEvents", "recurringExpenses"]);
-      const entries = Object.entries(this.config.SHEETS).filter(([key]) => !optionalKeys.has(key));
+      // Ignore retired Planner sheet keys even in older customized config.js files.
+      const nonCoreKeys = new Set(["gratitude", "todos", "habits", "habitLogs", "budgets", "sinkingFunds", "insurancePolicies", "retirementPlans", "buyWish", "monthlyEvents", "recurringExpenses"]);
+      const entries = Object.entries(this.config.SHEETS).filter(([key]) => !nonCoreKeys.has(key));
       const ranges = entries.map(([, sheetName]) => `${quoteSheet(sheetName)}!A:Z`);
       const response = await this.request("/values:batchGet", {
         query: {
@@ -558,11 +528,6 @@
           })
           .filter((record) => headers.some((header) => header && record[header] !== ""));
       });
-
-      await this.loadOptionalSheet(data, "gratitude", this.getGratitudeSheetName(), "G", "gratitudeLoadError");
-      await this.loadOptionalSheet(data, "todos", this.getTodoSheetName(), "J", "todoLoadError");
-      await this.loadOptionalSheet(data, "habits", this.getHabitSheetName(), "I", "habitLoadError");
-      await this.loadOptionalSheet(data, "habitLogs", this.getHabitLogSheetName(), "G", "habitLogLoadError");
       await this.loadOptionalSheet(data, "budgets", this.getBudgetSheetName(), "G", "budgetLoadError");
       await this.loadOptionalSheet(data, "sinkingFunds", this.getSinkingFundSheetName(), "L", "sinkingFundLoadError");
       await this.loadOptionalSheet(data, "insurancePolicies", this.getInsuranceSheetName(), "N", "insuranceLoadError");
@@ -629,31 +594,6 @@
       ];
     }
 
-    getGratitudeSheetName() {
-      return this.config.SHEETS.gratitude || "Gratitude";
-    }
-
-    getMissingGratitudeHeaders() {
-      const headers = this.headers[this.getGratitudeSheetName()] || [];
-      return GRATITUDE_HEADERS.filter((header) => !headers.includes(header));
-    }
-
-    isGratitudeSheetReady() {
-      return !this.gratitudeLoadError && this.getMissingGratitudeHeaders().length === 0;
-    }
-
-    getTodoSheetName() {
-      return this.config.SHEETS.todos || "Todos";
-    }
-
-    getHabitSheetName() {
-      return this.config.SHEETS.habits || "Habits";
-    }
-
-    getHabitLogSheetName() {
-      return this.config.SHEETS.habitLogs || "HabitLogs";
-    }
-
     getBudgetSheetName() {
       return this.config.SHEETS.budgets || "Budgets";
     }
@@ -672,30 +612,6 @@
 
     getBuyWishSheetName() {
       return this.config.SHEETS.buyWish || "BuyWish";
-    }
-
-    getMissingTodoHeaders() {
-      const headers = this.headers[this.getTodoSheetName()] || [];
-      return TODO_HEADERS.filter((header) => !headers.includes(header));
-    }
-
-    getMissingHabitHeaders() {
-      const headers = this.headers[this.getHabitSheetName()] || [];
-      return HABIT_HEADERS.filter((header) => !headers.includes(header));
-    }
-
-    getMissingHabitLogHeaders() {
-      const headers = this.headers[this.getHabitLogSheetName()] || [];
-      return HABIT_LOG_HEADERS.filter((header) => !headers.includes(header));
-    }
-
-    getMissingHabitIntervalHeaders() {
-      const headers = this.headers[this.getHabitSheetName()] || [];
-      return HABIT_INTERVAL_HEADERS.filter((header) => !headers.includes(header));
-    }
-
-    isHabitIntervalReady() {
-      return this.isHabitSheetReady() && this.getMissingHabitIntervalHeaders().length === 0;
     }
 
     getMissingBudgetHeaders() {
@@ -721,17 +637,6 @@
     getMissingBuyWishHeaders() {
       const headers = this.headers[this.getBuyWishSheetName()] || [];
       return BUY_WISH_HEADERS.filter((header) => !headers.includes(header));
-    }
-
-    isTodoSheetReady() {
-      return !this.todoLoadError && this.getMissingTodoHeaders().length === 0;
-    }
-
-    isHabitSheetReady() {
-      return !this.habitLoadError
-        && !this.habitLogLoadError
-        && this.getMissingHabitHeaders().length === 0
-        && this.getMissingHabitLogHeaders().length === 0;
     }
 
     isBudgetSheetReady() {
@@ -764,8 +669,8 @@
     }
 
     rowInputOption(sheetName) {
-      // Keep the interval anchor as ISO text regardless of spreadsheet locale/date formatting.
-      if (sheetName === this.getHabitSheetName() || sheetName === this.getMonthlyEventSheetName()) return "RAW";
+      // Keep dates and event descriptions literal.
+      if (sheetName === this.getMonthlyEventSheetName()) return "RAW";
       // Keep ISO dates and product/policy names literal in the new planning records.
       return [this.getInsuranceSheetName(), this.getRetirementSheetName(), this.config.SHEETS.investments, this.config.SHEETS.liabilities].includes(sheetName) ? "RAW" : "USER_ENTERED";
     }
@@ -1141,147 +1046,6 @@
       return this.delete(this.config.SHEETS.liabilities, rowNumber);
     }
 
-    getGratitudeRows() {
-      return this.currentData?.gratitude || [];
-    }
-
-    validateGratitudeEntry(record) {
-      const date = normalizeName(record?.date);
-      const slot = Number(record?.slot);
-      const category = normalizeName(record?.category);
-      const gratitudeText = normalizeName(record?.gratitude_text);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("วันที่บันทึกคำขอบคุณไม่ถูกต้อง");
-      if (![1, 2, 3].includes(slot)) throw new Error("ลำดับคำขอบคุณต้องอยู่ระหว่าง 1–3");
-      if (!GRATITUDE_CATEGORIES.has(category)) throw new Error(`หมวดหมู่คำขอบคุณ “${category}” ไม่ถูกต้อง`);
-      if (!gratitudeText) throw new Error(`กรุณาระบุข้อความขอบคุณเรื่องที่ ${slot}`);
-      if (gratitudeText.length > 500) throw new Error("ข้อความขอบคุณแต่ละเรื่องยาวได้ไม่เกิน 500 ตัวอักษร");
-      return { ...record, date, slot, category, gratitude_text: gratitudeText };
-    }
-
-    async saveDailyGratitude(dateValue, entries) {
-      const missingHeaders = this.getMissingGratitudeHeaders();
-      if (missingHeaders.length || this.gratitudeLoadError) {
-        const error = new Error(
-          `ระบบขอบคุณวันนี้ยังไม่พร้อม กรุณาสร้างชีต Gratitude และ Header: ${GRATITUDE_HEADERS.join(", ")}`
-        );
-        error.code = "GRATITUDE_SCHEMA_MIGRATION_REQUIRED";
-        error.missingHeaders = missingHeaders;
-        throw error;
-      }
-
-      const date = normalizeName(dateValue);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("กรุณาเลือกวันที่");
-      const normalizedEntries = (entries || []).map((entry) => ({
-        slot: Number(entry?.slot),
-        category: normalizeName(entry?.category),
-        gratitude_text: normalizeName(entry?.gratitude_text)
-      }));
-      const filledEntries = normalizedEntries
-        .filter((entry) => entry.category || entry.gratitude_text)
-        .map((entry) => this.validateGratitudeEntry({ ...entry, date }));
-      const slots = new Set(filledEntries.map((entry) => entry.slot));
-      if (slots.size !== filledEntries.length) throw new Error("พบลำดับคำขอบคุณซ้ำ");
-
-      const existingRows = this.getGratitudeRows().filter((row) => normalizeName(row.date) === date);
-      const existingBySlot = new Map();
-      existingRows.forEach((row) => {
-        const slot = Number(row.slot);
-        if (existingBySlot.has(slot)) {
-          const error = new Error(`พบข้อมูลขอบคุณวันที่ ${date} เรื่องที่ ${slot} ซ้ำ กรุณาแก้ใน Google Sheet ก่อน`);
-          error.code = "DUPLICATE_GRATITUDE_SLOT";
-          throw error;
-        }
-        existingBySlot.set(slot, row);
-      });
-      if (!filledEntries.length && !existingRows.length) throw new Error("กรุณาบันทึกสิ่งที่อยากขอบคุณอย่างน้อย 1 เรื่อง");
-
-      const now = new Date().toISOString();
-      const sheetName = this.getGratitudeSheetName();
-      const updates = [];
-      const appends = [];
-      filledEntries.forEach((entry) => {
-        const existing = existingBySlot.get(entry.slot);
-        const record = {
-          ...(existing || {}),
-          ...entry,
-          gratitude_id: existing?.gratitude_id || `grat-${date.replace(/-/g, "")}-${entry.slot}`,
-          created_at: existing?.created_at || now,
-          updated_at: now
-        };
-        if (existing?._rowNumber) updates.push({ rowNumber: existing._rowNumber, record });
-        else appends.push(record);
-      });
-      const filledSlots = new Set(filledEntries.map((entry) => entry.slot));
-      const deletes = existingRows
-        .filter((row) => !filledSlots.has(Number(row.slot)))
-        .sort((a, b) => b._rowNumber - a._rowNumber);
-
-      for (const item of updates) await this.update(sheetName, item.rowNumber, item.record);
-      for (const record of appends) await this.append(sheetName, record);
-      for (const row of deletes) await this.delete(sheetName, row._rowNumber);
-      return { saved: filledEntries.length, deleted: deletes.length };
-    }
-
-    getTodoRows() {
-      return this.currentData?.todos || [];
-    }
-
-    validateTodoRecord(record, existingRecord = null) {
-      if (!this.isTodoSheetReady()) {
-        const error = new Error(`ระบบ Todo ยังไม่พร้อม กรุณาสร้างชีต Todos และ Header: ${TODO_HEADERS.join(", ")}`);
-        error.code = "TODO_SCHEMA_MIGRATION_REQUIRED";
-        error.missingHeaders = this.getMissingTodoHeaders();
-        throw error;
-      }
-      const date = normalizeName(record?.date);
-      const category = normalizeName(record?.category);
-      const taskText = normalizeName(record?.task_text);
-      const parentTodoId = normalizeName(record?.parent_todo_id);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("วันที่ Todo ไม่ถูกต้อง");
-      if (!TODO_CATEGORIES.has(category)) throw new Error("กรุณาเลือกประเภท Todo");
-      if (!taskText) throw new Error("กรุณาระบุสิ่งที่ต้องทำ");
-      if (taskText.length > 300) throw new Error("ข้อความ Todo ยาวได้ไม่เกิน 300 ตัวอักษร");
-      if (parentTodoId) {
-        const parent = this.getTodoRows().find((row) => normalizeName(row.todo_id) === parentTodoId);
-        if (!parent) throw new Error("ไม่พบโปรเจกหลักของงานย่อยนี้");
-        if (normalizeName(parent.parent_todo_id)) throw new Error("ระบบรองรับ Todo ย่อยหนึ่งระดับเท่านั้น");
-        if (normalizeName(parent.category) !== "โปรเจก") throw new Error("Todo ย่อยต้องอ้างอิงรายการประเภทโปรเจก");
-        if (existingRecord?.todo_id && existingRecord.todo_id === parentTodoId) throw new Error("Todo ไม่สามารถอ้างอิงตัวเองได้");
-      }
-      const now = new Date().toISOString();
-      const completed = isYes(record?.is_completed);
-      return {
-        ...(existingRecord || {}),
-        ...record,
-        todo_id: existingRecord?.todo_id || record?.todo_id || `todo-${date.replace(/-/g, "")}-${createShortId()}`,
-        date,
-        category: parentTodoId ? "โปรเจก" : category,
-        task_text: taskText,
-        parent_todo_id: parentTodoId,
-        is_important: isYes(record?.is_important) ? "Yes" : "No",
-        is_completed: completed ? "Yes" : "No",
-        completed_at: completed ? (record?.completed_at || now) : "",
-        created_at: existingRecord?.created_at || record?.created_at || now,
-        updated_at: now
-      };
-    }
-
-    async appendTodo(record) {
-      return this.append(this.getTodoSheetName(), this.validateTodoRecord(record));
-    }
-
-    async updateTodoRecord(rowNumber, existingRecord, patch) {
-      return this.update(
-        this.getTodoSheetName(),
-        rowNumber,
-        this.validateTodoRecord({ ...existingRecord, ...patch }, existingRecord)
-      );
-    }
-
-    async deleteTodo(rowNumber) {
-      return this.delete(this.getTodoSheetName(), rowNumber);
-    }
-
     getMonthlyEventSheetName() {
       return this.config.SHEETS.monthlyEvents || "MonthlyEvents";
     }
@@ -1509,96 +1273,6 @@
         throw primaryError;
       }
       return { ...paid, nextDueDate };
-    }
-
-    getHabitRows() {
-      return this.currentData?.habits || [];
-    }
-
-    getHabitLogRows() {
-      return this.currentData?.habitLogs || [];
-    }
-
-    validateHabitRecord(record, existingRecord = null) {
-      if (!this.isHabitSheetReady()) {
-        const error = new Error("ระบบ Habit ยังไม่พร้อม กรุณาสร้างชีต Habits และ HabitLogs ตาม TODAY_MIGRATION.md");
-        error.code = "HABIT_SCHEMA_MIGRATION_REQUIRED";
-        throw error;
-      }
-      const habitName = normalizeName(record?.habit_name);
-      const frequency = normalizeName(record?.frequency);
-      if (!habitName) throw new Error("กรุณาระบุชื่อ Habit");
-      if (habitName.length > 200) throw new Error("ชื่อ Habit ยาวได้ไม่เกิน 200 ตัวอักษร");
-      if (!HABIT_FREQUENCIES.has(frequency)) throw new Error("ความถี่ Habit ไม่ถูกต้อง");
-      if (frequency === "Interval" && !this.isHabitIntervalReady()) throw new Error("เพิ่ม interval_days ที่ Habits!H1 และ start_date ที่ I1 ตาม HABIT_INTERVAL_MIGRATION.md ก่อน");
-      const intervalDays = frequency === "Interval" ? global.HabitTracker.validateInterval(record?.interval_days, record?.start_date) : "";
-      const now = new Date().toISOString();
-      return {
-        ...(existingRecord || {}),
-        ...record,
-        habit_id: existingRecord?.habit_id || record?.habit_id || `habit-${createShortId()}`,
-        habit_name: habitName,
-        frequency,
-        interval_days: intervalDays,
-        start_date: frequency === "Interval" ? normalizeName(record.start_date) : "",
-        target_count: global.HabitTracker.validateTarget(record?.target_count ?? existingRecord?.target_count, frequency),
-        active: record?.active === undefined || record?.active === "" || isYes(record?.active) ? "Yes" : "No",
-        created_at: existingRecord?.created_at || record?.created_at || now,
-        updated_at: now
-      };
-    }
-
-    async appendHabit(record) {
-      return this.append(this.getHabitSheetName(), this.validateHabitRecord(record));
-    }
-
-    async archiveHabit(rowNumber, existingRecord) {
-      if (!existingRecord) throw new Error("ไม่พบ Habit ที่ต้องการพัก");
-      return this.update(this.getHabitSheetName(), rowNumber, {
-        ...existingRecord,
-        active: "No",
-        updated_at: new Date().toISOString()
-      });
-    }
-
-    habitPeriodKey(dateValue, frequency) {
-      return global.HabitTracker.periodKey(dateValue, frequency);
-    }
-
-    async setHabitCompletion(habit, dateValue, completed) {
-      if (!this.isHabitSheetReady()) throw new Error("ระบบ Habit ยังไม่พร้อม กรุณาทำ HABIT_TRACKER_MIGRATION.md ก่อน");
-      const habitId = normalizeName(habit?.habit_id);
-      if (!habitId) throw new Error("Habit ไม่มี habit_id");
-      if (habit.frequency === "Interval" && !this.isHabitIntervalReady()) throw new Error("ยังไม่ได้เพิ่ม Header สำหรับ Habit ทุก N วัน กรุณาทำ HABIT_INTERVAL_MIGRATION.md ก่อน");
-      const date = normalizeName(dateValue);
-      const periodKey = global.HabitTracker.periodKey(date, normalizeName(habit?.frequency));
-      if (date > global.HabitTracker.today()) throw new Error("ยังบันทึก Habit ในอนาคตไม่ได้");
-      const start = global.HabitTracker.startDate(habit);
-      const duplicates = this.getHabitLogRows().filter((row) => {
-        return normalizeName(row.habit_id) === habitId && global.HabitTracker.logDate(row) === date;
-      });
-      if (duplicates.length > 1) throw new Error(`พบ HabitLogs ซ้ำสำหรับวันที่ ${date} กรุณาแก้ใน Google Sheet`);
-      const existing = duplicates[0];
-      if (start && date < start && !existing) throw new Error("ยังไม่ได้เริ่ม Habit ในวันที่เลือก");
-      if (habit.frequency === "Interval" && completed && !existing && !global.HabitTracker.isDue(habit, date)) throw new Error("วันที่เลือกยังไม่ถึงกำหนด Habit นี้");
-      if (!completed) {
-        if (existing?._rowNumber) return this.delete(this.getHabitLogSheetName(), existing._rowNumber);
-        return { skipped: true };
-      }
-      if (existing) return { skipped: true };
-      const now = new Date().toISOString();
-      const record = {
-        ...(existing || {}),
-        habit_log_id: existing?.habit_log_id || `hlog-${createShortId()}`,
-        habit_id: habitId,
-        period_key: periodKey,
-        completed_date: date,
-        completed_at: now,
-        created_at: existing?.created_at || now,
-        updated_at: now
-      };
-      if (existing?._rowNumber) return this.update(this.getHabitLogSheetName(), existing._rowNumber, record);
-      return this.append(this.getHabitLogSheetName(), record);
     }
 
     getBuyWishRows() {

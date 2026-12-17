@@ -1,3 +1,15 @@
+# Current release: v2.21.0
+
+ฐาน GitHub main: 6bdfb75c59331c32a0073c915bf181454bfc3558 (v2.20.1) โดยตรวจ SHA ของไฟล์ต้นฉบับเทียบครบทั้งชุด
+
+เปลี่ยนกราฟหน้าแรกเป็นแท่ง 12 เดือนของปีปัจจุบัน เวลาไทย แสดง พ.ศ. ใช้ยอด Snapshot จริง เดือนที่ไม่มีข้อมูลเป็น null ไม่ใช่ 0 ส่วนการคำนวณยอดความมั่งคั่งและการเปรียบเทียบ Snapshot เดิมไม่เปลี่ยน
+
+หน้า “วันนี้” เปิด MonthlyEvents โดยตรง ยุติการโหลด/บันทึก Todos, Habits, HabitLogs และ Gratitude แต่ไม่ลบชีต/ข้อมูลเดิม ไม่แก้ Planner, config.js หรือ Apps Script
+
+รุ่นนี้จัดส่งเป็นไฟล์อัปเดต ยังไม่ Commit/Deploy ขึ้น GitHub Pages
+
+## Previous project state
+
 # Current release: v2.20.1
 
 ฐาน GitHub main: 2107dbcec412ed95f722f3855f9dccca7f114a53 (v2.20.0)

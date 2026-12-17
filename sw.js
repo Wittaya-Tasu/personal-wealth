@@ -1,4 +1,4 @@
-const APP_VERSION = "2.20.1";
+const APP_VERSION = "2.21.0";
 const CACHE_NAME = `tasuya-way-shell-v${APP_VERSION}`;
 const STATIC_ASSETS = [
   "./",
@@ -7,8 +7,6 @@ const STATIC_ASSETS = [
   `./config.js?v=${APP_VERSION}`,
   `./analytics.js?v=${APP_VERSION}`,
   `./api.js?v=${APP_VERSION}`,
-  `./habit-tracker.js?v=${APP_VERSION}`,
-  `./habit-year.js?v=${APP_VERSION}`,
   `./monthly-events.js?v=${APP_VERSION}`,
   `./recurring-expenses.js?v=${APP_VERSION}`,
   "./fonts/Sarabun-Regular.ttf",

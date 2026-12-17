@@ -9,16 +9,16 @@
   <meta name="apple-mobile-web-app-title" content="TasuyaWay">
   <meta name="application-name" content="TasuyaWay">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="TasuyaWay — ระบบส่วนตัวสำหรับการเงิน เป้าหมาย BuyWish Todo Habit และบันทึกขอบคุณวันนี้">
+  <meta name="description" content="TasuyaWay — ระบบจัดการการเงิน เป้าหมาย BuyWish และบันทึกเหตุการณ์รายเดือน">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://sheets.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'">
   <title>TasuyaWay</title>
-  <link rel="manifest" href="manifest.json?v=2.20.1">
+  <link rel="manifest" href="manifest.json?v=2.21.0">
   <link rel="icon" href="icons/wealth-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.20.1">
+  <link rel="stylesheet" href="style.css?v=2.21.0">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -75,10 +75,12 @@
             <h2 id="netWorthValue" class="hero-value">฿—</h2>
             <p id="netWorthChange" class="hero-change neutral">ยังไม่มีประวัติเปรียบเทียบ</p>
           </div>
+          <p id="netWorthChartYear" class="net-worth-chart-year">ความมั่งคั่งสุทธิรายเดือน</p>
           <div class="hero-chart-wrap">
-            <canvas id="netWorthChart" aria-label="กราฟความมั่งคั่งสุทธิ"></canvas>
-            <div id="netWorthEmpty" class="chart-empty">บันทึก MonthlySnapshots เพื่อดูแนวโน้มความมั่งคั่ง</div>
+            <canvas id="netWorthChart" role="img" aria-labelledby="netWorthChartYear" aria-describedby="netWorthChartData netWorthChartNote"></canvas>
           </div>
+          <p id="netWorthChartNote" class="net-worth-chart-note"></p>
+          <p id="netWorthChartData" class="sr-only"></p>
         </section>
 
         <section class="kpi-grid" aria-label="ตัวชี้วัดสำคัญ">
@@ -236,7 +238,7 @@
         </section>
 
         <section data-transactions-panel="recurring" hidden>
-          <section id="recurringExpenseMigration" class="panel gratitude-migration" hidden>
+          <section id="recurringExpenseMigration" class="panel migration-panel" hidden>
             <strong>ระบบรายจ่ายประจำยังไม่พร้อม</strong>
             <p id="recurringMigrationDetail">สร้างชีต RecurringExpenses ตาม RECURRING_EXPENSES_MIGRATION.md แล้วกดซิงก์</p>
           </section>
@@ -313,7 +315,7 @@
           <div id="goalList" class="goal-list"></div>
         </section>
         <section class="goals-panel" data-goals-panel="buyWish" hidden>
-          <section id="buyWishMigration" class="panel gratitude-migration" hidden>
+          <section id="buyWishMigration" class="panel migration-panel" hidden>
             <strong>ยังไม่ได้สร้างชีต BuyWish</strong>
             <p>สร้างชีตและ Header ตามไฟล์ BUY_WISH_MIGRATION.md ก่อนเริ่มบันทึก</p>
           </section>
@@ -351,118 +353,10 @@
         </section>
       </section>
 
-      <section id="todayView" class="view" data-view="today">
-        <div class="view-header">
-          <div>
-            <p class="eyebrow">TODAY</p>
-            <h2>วันนี้</h2>
-            <p class="view-intro">จัดการสิ่งที่ต้องทำ สร้างนิสัย และบันทึกสิ่งที่อยากขอบคุณ</p>
-          </div>
-        </div>
-
-        <div class="segmented-control today-tabs" role="tablist" aria-label="ฟังก์ชันวันนี้">
-          <button class="is-active" type="button" data-today-tab="todos">สิ่งที่ต้องทำ</button>
-          <button type="button" data-today-tab="habits">Habit</button>
-          <button type="button" data-today-tab="gratitude">ขอบคุณวันนี้</button>
-          <button type="button" data-today-tab="events">เหตุการณ์รายเดือน</button>
-        </div>
-
-        <div class="today-date-nav">
-          <button id="todayPreviousDay" class="icon-button" type="button" aria-label="วันก่อนหน้า">‹</button>
-          <label class="field today-date-field"><span>วันที่</span><input id="todayDate" type="date"></label>
-          <button id="todayNextDay" class="icon-button" type="button" aria-label="วันถัดไป">›</button>
-        </div>
-
-        <section class="today-panel is-active" data-today-panel="todos">
-          <section id="todoMigration" class="panel gratitude-migration" hidden>
-            <strong>โครงสร้างชีต Todos ยังไม่พร้อม</strong>
-            <p>สร้างชีตตาม TODAY_MIGRATION.md หรือเพิ่ม parent_todo_id ที่ J1 ตาม PROJECT_TODOS_MIGRATION.md</p>
-          </section>
-          <div id="todoOverview">
-            <section class="panel today-editor">
-              <form id="todoForm" class="todo-add-form">
-                <label class="field"><span>ประเภท</span><select name="category"><option value="เรื่องงาน">เรื่องงาน</option><option value="เรื่องส่วนตัว">เรื่องส่วนตัว</option><option value="โปรเจก">โปรเจก</option></select></label>
-                <label class="field todo-text-field"><span>สิ่งที่ต้องทำ / ชื่อโปรเจก</span><input name="task_text" type="text" maxlength="300" placeholder="เพิ่มสิ่งที่ต้องทำหรือโปรเจก…" required></label>
-                <label class="star-toggle" title="ทำเครื่องหมายว่าสำคัญ"><input name="is_important" type="checkbox"><span aria-hidden="true">★</span><small>สำคัญ</small></label>
-                <button class="primary-button" type="submit">เพิ่ม</button>
-              </form>
-            </section>
-            <section class="panel today-list-panel">
-              <div class="section-heading"><div><p class="eyebrow">TODO</p><h2 id="todoListTitle">สิ่งที่ต้องทำ</h2></div><span id="todoSummary" class="today-summary">0/0</span></div>
-              <div id="todoList" class="todo-list"></div>
-            </section>
-          </div>
-
-          <section id="projectDetail" class="project-detail" hidden>
-            <section class="panel project-header-panel">
-              <button id="projectBackButton" class="project-back-button" type="button">‹ กลับไป Todo ทั้งหมด</button>
-              <div class="project-title-row">
-                <div><p class="eyebrow">PROJECT</p><h2 id="projectDetailTitle">โปรเจก</h2></div>
-                <span id="projectProgress" class="today-summary">0/0</span>
-              </div>
-              <div class="project-progress-track" aria-hidden="true"><span id="projectProgressBar"></span></div>
-            </section>
-            <section class="panel today-editor">
-              <form id="projectTaskForm" class="project-task-form">
-                <label class="field project-task-text-field"><span>Todo ย่อยในโปรเจก</span><input name="task_text" type="text" maxlength="300" placeholder="เพิ่มขั้นตอนหรืองานย่อย…" required></label>
-                <label class="star-toggle" title="ทำเครื่องหมายว่าสำคัญ"><input name="is_important" type="checkbox"><span aria-hidden="true">★</span><small>สำคัญ</small></label>
-                <button class="primary-button" type="submit">เพิ่มงานย่อย</button>
-              </form>
-            </section>
-            <section class="panel today-list-panel">
-              <div id="projectTaskList" class="todo-list project-task-list"></div>
-            </section>
-          </section>
-        </section>
-
-        <section class="today-panel" data-today-panel="habits" hidden>
-          <section id="habitMigration" class="panel gratitude-migration" hidden>
-            <strong>โครงสร้างชีต Habit ยังไม่พร้อม</strong>
-            <p>เพิ่ม target_count ที่ Habits!G1 หรือสร้างทั้ง 2 ชีตตาม HABIT_TRACKER_MIGRATION.md ก่อนเริ่มบันทึก</p>
-          </section>
-          <section class="panel today-editor">
-            <form id="habitForm" class="habit-add-form">
-              <label class="field habit-name-field"><span>Habit ที่ต้องการทำ</span><input name="habit_name" type="text" maxlength="200" placeholder="เช่น อ่านหนังสือ 20 นาที" required></label>
-              <label class="field"><span>ความถี่</span><select name="frequency"><option value="Daily">ทุกวัน</option><option value="Interval">ทุก N วัน</option><option value="Weekly">ทุกสัปดาห์</option><option value="Monthly">ทุกเดือน</option><option value="Yearly">ทุกปี</option></select></label>
-              <label class="field habit-target-field"><span>ครั้งต่อรอบ</span><input name="target_count" type="number" min="1" max="1" step="1" value="1" required disabled></label>
-              <label class="field habit-interval-field" hidden><span>ทุกกี่วัน</span><input name="interval_days" type="number" min="2" max="365" step="1" value="2" required disabled></label>
-              <label class="field habit-start-field" hidden><span>วันเริ่มรอบ</span><input name="start_date" type="date" required disabled></label>
-              <button class="primary-button" type="submit">เพิ่ม Habit</button>
-            </form>
-            <p id="habitIntervalHint" class="habit-tracker-note" hidden>ทุก 2 วัน = วันเว้นวัน · ทุก 3 วัน = วันเริ่ม, อีก 3 วัน, อีก 6 วัน · รอบยึดวันเริ่มแม้พลาดบางครั้ง</p>
-            <p id="habitIntervalMigration" class="habit-tracker-note" hidden>ก่อนใช้ทุก N วัน เพิ่ม interval_days ที่ Habits!H1 และ start_date ที่ I1 แล้วกดซิงก์ ตาม HABIT_INTERVAL_MIGRATION.md</p>
-          </section>
-          <section class="habit-tracker-controls">
-            <div><p class="eyebrow">HABIT TRACKER</p><h2>ตารางติดตาม Habit</h2></div>
-            <div class="habit-period-nav">
-              <button id="habitPreviousPeriod" class="icon-button" type="button" aria-label="รอบก่อนหน้า">‹</button>
-              <strong id="habitPeriodLabel"></strong>
-              <select id="habitYearSelect" class="compact-select" aria-label="เลือกปี Habit" hidden></select>
-              <button id="habitNextPeriod" class="icon-button" type="button" aria-label="รอบถัดไป">›</button>
-              <button id="habitGoToday" class="text-button" type="button">วันนี้</button>
-            </div>
-          </section>
-          <div class="habit-metrics">
-            <article><span id="habitTodayLabel">ทำสำเร็จวันนี้</span><strong id="habitTodayMetric">0/0</strong><small>Habit ที่บันทึกในวันนั้น</small></article>
-            <article><span>อัตราสำเร็จสัปดาห์ที่เลือก</span><strong id="habitWeekMetric">—</strong><small>รายวัน/ทุก N วันถึงวันนี้ + เป้ารายสัปดาห์</small></article>
-            <article><span>ต่อเนื่องสูงสุด · รายวัน</span><strong id="habitStreakMetric">0 วัน</strong><small id="habitStreakName">เริ่มต้นทีละวัน</small></article>
-          </div>
-          <section class="panel today-list-panel habit-tracker-panel">
-            <div class="section-heading habit-tracker-heading"><div><h2 id="habitTrackerTitle">ภาพรวม 7 วัน</h2><p>แตะช่องเพื่อบันทึกหรือยกเลิกในแต่ละวัน</p></div><span id="habitSummary" class="today-summary">0/0</span></div>
-            <div class="segmented-control habit-view-tabs" role="tablist" aria-label="รูปแบบตาราง Habit">
-              <button type="button" data-habit-view="year" role="tab" aria-selected="true" class="is-active">ปี</button>
-              <button type="button" data-habit-view="week" role="tab" aria-selected="false">7 วัน</button>
-              <button type="button" data-habit-view="month" role="tab" aria-selected="false">เดือน</button>
-            </div>
-            <div class="habit-tracker-scroll" tabindex="0" aria-label="ตาราง Habit"><div id="habitList" class="habit-list"></div></div>
-            <div class="habit-legend"><span><i class="done">✓</i> ทำแล้ว</span><span><i class="miss">×</i> ไม่ได้ทำ</span><span><i class="pending">○</i> วันนี้ยังไม่กด</span><span><i>—</i> ไม่มีกำหนด</span></div>
-            <p class="habit-tracker-note">ทุก N วัน: × เฉพาะวันที่ถึงกำหนดแล้วไม่ได้ทำ ส่วนวันพักเป็น — · รายสัปดาห์/เดือน/ปีประเมินตามจำนวนครั้งต่อรอบ · โหมดเดือนเลื่อนแนวนอนดูได้ครบทุกวัน</p>
-          </section>
-        </section>
-
-        <section class="today-panel" data-today-panel="events" hidden>
+      <section id="todayView" class="view" data-view="today" aria-labelledby="monthlyEventsTitle">
+        <section aria-label="บันทึกเหตุการณ์รายเดือน">
           <div class="events-heading">
-            <div><p class="eyebrow">MONTHLY EVENTS</p><h2>เหตุการณ์สำคัญรายเดือน</h2><p class="events-intro">เก็บเรื่องราวของเดือนนี้ ทั้งเรื่องงานและชีวิตส่วนตัว</p></div>
+            <div><p class="eyebrow">MONTHLY EVENTS</p><h2 id="monthlyEventsTitle">เหตุการณ์สำคัญรายเดือน</h2><p class="events-intro">เก็บเรื่องราวของเดือนนี้ ทั้งเรื่องงานและชีวิตส่วนตัว</p></div>
             <div class="events-month-nav">
               <button id="eventsPreviousMonth" class="icon-button" type="button" aria-label="เดือนก่อนหน้า">‹</button>
               <label class="field"><span>เลือกเดือน</span><input id="eventsMonth" type="month" required></label>
@@ -484,41 +378,6 @@
             </form>
           </section>
           <div id="monthlyEventGroups" class="monthly-event-groups" aria-busy="false"></div>
-        </section>
-
-        <section class="today-panel" data-today-panel="gratitude" hidden>
-          <section id="gratitudeMigration" class="panel gratitude-migration" hidden>
-            <strong>ยังไม่ได้สร้างชีต Gratitude</strong>
-            <p>สร้างชีตและ Header ตามไฟล์ GRATITUDE_MIGRATION.md ก่อนเริ่มบันทึก</p>
-          </section>
-
-          <section class="panel gratitude-editor">
-            <div class="section-heading gratitude-section-heading"><div><p class="eyebrow">DAILY GRATITUDE</p><h2>ขอบคุณวันนี้</h2></div><strong id="gratitudeProgress" class="gratitude-progress">0/3</strong></div>
-            <form id="gratitudeForm" class="gratitude-form">
-            <article class="gratitude-card" data-gratitude-slot="1">
-              <div class="gratitude-card-heading"><span class="gratitude-number">1</span><strong>เรื่องที่อยากขอบคุณ</strong><button class="text-button clear-gratitude" type="button">ล้าง</button></div>
-              <label class="field"><span>หมวดหมู่</span><select name="category_1"><option value="">เลือกหมวดหมู่</option><option>คน</option><option>ตัวเอง</option><option>สัตว์</option><option>สิ่งของ</option><option>สถานที่</option><option>เหตุการณ์</option><option>ประสบการณ์</option><option>อื่น ๆ</option></select></label>
-              <label class="field"><span>ข้อความขอบคุณ</span><textarea name="gratitude_text_1" maxlength="500" placeholder="วันนี้ผมอยากขอบคุณ…"></textarea></label>
-            </article>
-            <article class="gratitude-card" data-gratitude-slot="2">
-              <div class="gratitude-card-heading"><span class="gratitude-number">2</span><strong>เรื่องที่อยากขอบคุณ</strong><button class="text-button clear-gratitude" type="button">ล้าง</button></div>
-              <label class="field"><span>หมวดหมู่</span><select name="category_2"><option value="">เลือกหมวดหมู่</option><option>คน</option><option>ตัวเอง</option><option>สัตว์</option><option>สิ่งของ</option><option>สถานที่</option><option>เหตุการณ์</option><option>ประสบการณ์</option><option>อื่น ๆ</option></select></label>
-              <label class="field"><span>ข้อความขอบคุณ</span><textarea name="gratitude_text_2" maxlength="500" placeholder="วันนี้ผมอยากขอบคุณ…"></textarea></label>
-            </article>
-            <article class="gratitude-card" data-gratitude-slot="3">
-              <div class="gratitude-card-heading"><span class="gratitude-number">3</span><strong>เรื่องที่อยากขอบคุณ</strong><button class="text-button clear-gratitude" type="button">ล้าง</button></div>
-              <label class="field"><span>หมวดหมู่</span><select name="category_3"><option value="">เลือกหมวดหมู่</option><option>คน</option><option>ตัวเอง</option><option>สัตว์</option><option>สิ่งของ</option><option>สถานที่</option><option>เหตุการณ์</option><option>ประสบการณ์</option><option>อื่น ๆ</option></select></label>
-              <label class="field"><span>ข้อความขอบคุณ</span><textarea name="gratitude_text_3" maxlength="500" placeholder="วันนี้ผมอยากขอบคุณ…"></textarea></label>
-            </article>
-            <button id="saveGratitudeButton" class="primary-button full-width" type="submit">บันทึกขอบคุณวันนี้</button>
-            <p class="security-note">บันทึกได้ตั้งแต่ 1–3 เรื่อง และกลับมาเพิ่มหรือแก้ไขภายหลังได้</p>
-            </form>
-          </section>
-
-          <section class="panel gratitude-history-panel">
-            <div class="section-heading"><div><p class="eyebrow">HISTORY</p><h2>วันที่เคยบันทึก</h2></div></div>
-            <div id="gratitudeHistory" class="gratitude-history"></div>
-          </section>
         </section>
       </section>
     </main>
@@ -621,14 +480,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="config.js?v=2.20.1"></script>
-  <script src="analytics.js?v=2.20.1"></script>
-  <script src="habit-tracker.js?v=2.20.1"></script>
-  <script src="habit-year.js?v=2.20.1"></script>
-  <script src="monthly-events.js?v=2.20.1"></script>
-  <script src="recurring-expenses.js?v=2.20.1"></script>
-  <script src="api.js?v=2.20.1"></script>
-  <script src="report.js?v=2.20.1"></script>
-  <script src="app.js?v=2.20.1"></script>
+  <script src="config.js?v=2.21.0"></script>
+  <script src="analytics.js?v=2.21.0"></script>
+  <script src="monthly-events.js?v=2.21.0"></script>
+  <script src="recurring-expenses.js?v=2.21.0"></script>
+  <script src="api.js?v=2.21.0"></script>
+  <script src="report.js?v=2.21.0"></script>
+  <script src="app.js?v=2.21.0"></script>
 </body>
 </html>

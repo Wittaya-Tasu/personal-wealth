@@ -829,6 +829,27 @@
       .sort((a, b) => a.date - b.date);
   }
 
+  function buildYearNetWorth(snapshots, year) {
+    const rows = Array.from({ length: 12 }, (_, month) => ({
+      date: new Date(year, month, 1, 12),
+      snapshotDate: null,
+      netWorth: null
+    }));
+    for (const snapshot of snapshots || []) {
+      const date = parseDate(snapshot.snapshot_month);
+      if (date?.getFullYear() !== year) continue;
+      const amount = String(snapshot.net_worth ?? "").replace(/[฿,\s]/g, "");
+      if (!amount || !Number.isFinite(Number(amount))) continue;
+      const row = rows[date.getMonth()];
+      // One value per month; keep the latest date, then the last sheet row on ties.
+      if (!row.snapshotDate || date >= row.snapshotDate) {
+        row.snapshotDate = date;
+        row.netWorth = Number(amount);
+      }
+    }
+    return rows;
+  }
+
   function buildGoalRows(goals, accounts = []) {
     const accountMatches = new Map();
     (accounts || []).forEach((account) => {
@@ -1240,6 +1261,7 @@
     rowsToSettings,
     buildMonthlyCashflow,
     buildYearCashflow,
+    buildYearNetWorth,
     getTransactionYears,
     getExpenseMonthOptions,
     buildExpenseBreakdown,
