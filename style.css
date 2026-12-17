@@ -393,20 +393,8 @@ svg {
   letter-spacing: -0.04em;
 }
 
-.hero-change {
-  margin: 0 0 7px;
-  color: var(--green);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.hero-change.negative,
 .negative {
   color: var(--red) !important;
-}
-
-.hero-change.neutral {
-  color: var(--muted);
 }
 
 .positive {
@@ -419,12 +407,72 @@ svg {
   margin-top: 10px;
 }
 
-.net-worth-chart-year {
+.net-worth-chart-header {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 18px 0 0;
+}
+
+.net-worth-chart-year {
+  margin: 0;
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
 }
+
+.net-worth-k-toggle {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.net-worth-k-toggle[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.net-worth-chart-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.net-worth-chart-scroll.show-values .hero-chart-wrap {
+  min-width: 950px;
+  height: 240px;
+}
+
+.net-worth-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.net-worth-key::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 5px;
+  border-radius: 2px;
+  content: "";
+}
+
+.net-worth-key.base::before { background: var(--gold); }
+.net-worth-key.up::before { background: var(--green); }
+.net-worth-key.down::before { background: var(--red); }
+.net-worth-key.unknown::before { background: #819a90; }
 
 .net-worth-chart-note {
   margin: 8px 0 0;
@@ -1850,10 +1898,6 @@ svg {
 
   .hero-value-row {
     display: block;
-  }
-
-  .hero-change {
-    margin: 4px 0 0;
   }
 
   .panel {

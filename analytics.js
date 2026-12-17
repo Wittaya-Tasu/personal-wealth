@@ -835,19 +835,30 @@
       snapshotDate: null,
       netWorth: null
     }));
+    const december = { snapshotDate: null, netWorth: null };
     for (const snapshot of snapshots || []) {
       const date = parseDate(snapshot.snapshot_month);
-      if (date?.getFullYear() !== year) continue;
+      const row = date?.getFullYear() === year ? rows[date.getMonth()]
+        : date?.getFullYear() === year - 1 && date.getMonth() === 11 ? december : null;
+      if (!row) continue;
       const amount = String(snapshot.net_worth ?? "").replace(/[฿,\s]/g, "");
       if (!amount || !Number.isFinite(Number(amount))) continue;
-      const row = rows[date.getMonth()];
       // One value per month; keep the latest date, then the last sheet row on ties.
       if (!row.snapshotDate || date >= row.snapshotDate) {
         row.snapshotDate = date;
         row.netWorth = Number(amount);
       }
     }
-    return rows;
+    return rows.map((row, index) => {
+      const previous = (index === 0 ? december : rows[index - 1]).netWorth;
+      return {
+        ...row,
+        previousNetWorth: previous,
+        change: row.netWorth === null || previous === null
+          ? null
+          : Math.round((row.netWorth - previous) * 100) / 100
+      };
+    });
   }
 
   function buildGoalRows(goals, accounts = []) {

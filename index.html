@@ -12,13 +12,13 @@
   <meta name="description" content="TasuyaWay — ระบบจัดการการเงิน เป้าหมาย BuyWish และบันทึกเหตุการณ์รายเดือน">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://sheets.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'">
   <title>TasuyaWay</title>
-  <link rel="manifest" href="manifest.json?v=2.21.0">
+  <link rel="manifest" href="manifest.json?v=2.21.1">
   <link rel="icon" href="icons/wealth-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.21.0">
+  <link rel="stylesheet" href="style.css?v=2.21.1">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -73,12 +73,22 @@
           </div>
           <div class="hero-value-row">
             <h2 id="netWorthValue" class="hero-value">฿—</h2>
-            <p id="netWorthChange" class="hero-change neutral">ยังไม่มีประวัติเปรียบเทียบ</p>
           </div>
-          <p id="netWorthChartYear" class="net-worth-chart-year">ความมั่งคั่งสุทธิรายเดือน</p>
-          <div class="hero-chart-wrap">
-            <canvas id="netWorthChart" role="img" aria-labelledby="netWorthChartYear" aria-describedby="netWorthChartData netWorthChartNote"></canvas>
+          <div class="net-worth-chart-header">
+            <p id="netWorthChartYear" class="net-worth-chart-year">ความมั่งคั่งสุทธิรายเดือน</p>
+            <button id="netWorthKToggle" class="net-worth-k-toggle" type="button" aria-pressed="false" aria-controls="netWorthChart">แสดงตัวเลข K</button>
           </div>
+          <div id="netWorthChartScroll" class="net-worth-chart-scroll" tabindex="0" role="region" aria-label="กราฟความมั่งคั่งรายเดือน">
+            <div class="hero-chart-wrap">
+              <canvas id="netWorthChart" role="img" aria-labelledby="netWorthChartYear" aria-describedby="netWorthChartData netWorthChartNote"></canvas>
+            </div>
+          </div>
+          <ul id="netWorthLegend" class="net-worth-legend" aria-label="ความหมายของสีในกราฟ" hidden>
+            <li class="net-worth-key base">ยอดยกมา</li>
+            <li class="net-worth-key up">เพิ่มขึ้น</li>
+            <li class="net-worth-key down">ลดลง</li>
+            <li class="net-worth-key unknown">ไม่มียอดเดือนก่อนเทียบ</li>
+          </ul>
           <p id="netWorthChartNote" class="net-worth-chart-note"></p>
           <p id="netWorthChartData" class="sr-only"></p>
         </section>
@@ -480,12 +490,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="config.js?v=2.21.0"></script>
-  <script src="analytics.js?v=2.21.0"></script>
-  <script src="monthly-events.js?v=2.21.0"></script>
-  <script src="recurring-expenses.js?v=2.21.0"></script>
-  <script src="api.js?v=2.21.0"></script>
-  <script src="report.js?v=2.21.0"></script>
-  <script src="app.js?v=2.21.0"></script>
+  <script src="config.js?v=2.21.1"></script>
+  <script src="analytics.js?v=2.21.1"></script>
+  <script src="monthly-events.js?v=2.21.1"></script>
+  <script src="recurring-expenses.js?v=2.21.1"></script>
+  <script src="api.js?v=2.21.1"></script>
+  <script src="report.js?v=2.21.1"></script>
+  <script src="app.js?v=2.21.1"></script>
 </body>
 </html>

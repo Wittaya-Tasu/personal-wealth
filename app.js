@@ -24,6 +24,7 @@
     buyWishStatusFilter: "active",
     buyWishCategoryFilter: "all",
     cashflowTableMode: "percent",
+    netWorthShowK: false,
     goalSchemaMissingHeaders: [],
     investmentSchemaMissingHeaders: [],
     investmentPlanningSchemaMissingHeaders: [],
@@ -231,7 +232,7 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol === "https:") {
-      navigator.serviceWorker.register("./sw.js?v=2.21.0").catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=2.21.1").catch(() => {});
     }
   }
 
@@ -286,6 +287,10 @@
     });
 
     qs("#cashflowPeriod").addEventListener("change", renderCashflowChart);
+    qs("#netWorthKToggle").addEventListener("click", () => {
+      state.netWorthShowK = !state.netWorthShowK;
+      renderNetWorthChart();
+    });
     qs("#cashflowYear").addEventListener("change", renderCashflowChart);
     qsa("[data-cashflow-table-mode]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -418,7 +423,6 @@
       "txBalanceSummary", "wealthAssetsSummary", "wealthLiabilitiesSummary", "wealthNetSummary"
     ].forEach((id) => setText(id, id === "emergencyMonthsValue" ? "— เดือน" : "฿—"));
     setText("netWorthStatus", "รอเชื่อมต่อ");
-    setText("netWorthChange", "เชื่อมต่อ Google เพื่อดูข้อมูลจริง");
     ["recentTransactions", "transactionList", "recurringExpenseList", "wealthList", "goalPreview", "goalList", "buyWishList"].forEach((id) => {
       const container = document.getElementById(id);
       container.replaceChildren(emptyState());
@@ -480,14 +484,6 @@
     setText("asOfLabel", `ข้อมูลล่าสุด ${formatDate(new Date())}`);
     setText("netWorthStatus", vm.netWorthChange === null ? "มูลค่าปัจจุบัน" : vm.netWorthChange >= 0 ? "เพิ่มขึ้น" : "ลดลง");
     setClassName("netWorthStatus", `status-pill ${vm.netWorthChange === null ? "neutral" : changeClass}`);
-
-    if (vm.netWorthChange === null) {
-      setText("netWorthChange", "ยังไม่มี Snapshot เดือนก่อนสำหรับเปรียบเทียบ");
-    } else {
-      const sign = vm.netWorthChange >= 0 ? "+" : "";
-      setText("netWorthChange", `${sign}${formatCurrency(vm.netWorthChange)} (${formatPercent(vm.netWorthChangeRate, 1)}) จาก Snapshot ก่อน`);
-    }
-    setClassName("netWorthChange", `hero-change ${changeClass}`);
 
     const monthlySpending = vm.monthlySpending;
     if (monthlySpending.status === "available") {
@@ -662,16 +658,38 @@
     const rows = analytics.buildYearNetWorth(state.data?.snapshots, year);
     const hasSnapshots = rows.some((row) => row.netWorth !== null);
     const labels = rows.map((row) => formatDate(row.date, { month: "short" }));
-    const yearLabel = formatDate(rows[0].date, { year: "numeric", calendar: "buddhist" });
+    const yearLabel = new Intl.NumberFormat(config.LOCALE, { useGrouping: false }).format(year + 543);
     const canvas = qs("#netWorthChart");
+    const showK = state.netWorthShowK && hasSnapshots && Boolean(global.Chart);
+    const toggle = qs("#netWorthKToggle");
+    const scroll = qs("#netWorthChartScroll");
+    const previouslyShowedK = toggle.getAttribute("aria-pressed") === "true";
+    toggle.setAttribute("aria-pressed", String(showK));
+    toggle.disabled = !hasSnapshots || !global.Chart;
+    scroll.classList.toggle("show-values", showK);
+    if (showK && !previouslyShowedK) {
+      const lastIndex = rows.findLastIndex((row) => row.netWorth !== null);
+      const center = scroll.scrollWidth * (lastIndex + 0.5) / rows.length;
+      scroll.scrollLeft = Math.max(0, center - scroll.clientWidth / 2);
+    }
+    qs("#netWorthLegend").hidden = !hasSnapshots || !global.Chart;
     setText("netWorthChartYear", `ความมั่งคั่งสุทธิรายเดือน · พ.ศ. ${yearLabel}`);
     setText("netWorthChartNote", !state.viewModel
       ? "เชื่อมต่อ Google เพื่อดูยอดความมั่งคั่งรายเดือน"
       : hasSnapshots
-        ? "ยอดจาก Snapshot · ช่องว่างคือเดือนที่ยังไม่มีข้อมูล"
+        ? "ยอดจาก Snapshot · ช่องว่างคือเดือนที่ยังไม่มีข้อมูล · เทียบกับเดือนก่อนหน้าเท่านั้น"
         : "ยังไม่มี Snapshot ของปีนี้");
+    const kFormat = new Intl.NumberFormat(config.LOCALE, { maximumFractionDigits: 1 });
+    const smallKFormat = new Intl.NumberFormat(config.LOCALE, { maximumFractionDigits: 5 });
+    const formatK = (value) => `฿${(Math.abs(value) < 1000 ? smallKFormat : kFormat).format(value / 1000)}K`;
+    const formatChange = (value, compact) => {
+      const sign = value < 0 ? "−" : value > 0 ? "+" : "";
+      return sign + (compact ? formatK(Math.abs(value)) : formatCurrency(Math.abs(value)));
+    };
     setText("netWorthChartData", rows.map((row, index) => {
-      return `${labels[index]}: ${row.netWorth === null ? "ไม่มีข้อมูล" : formatCurrency(row.netWorth)}`;
+      if (row.netWorth === null) return `${labels[index]}: ไม่มีข้อมูล`;
+      const delta = row.change === null ? "ไม่มี Snapshot เดือนก่อน" : formatChange(row.change, false);
+      return `${labels[index]}: ยอดรวม ${formatCurrency(row.netWorth)}, เปลี่ยนแปลง ${delta}`;
     }).join(" · "));
     if (!global.Chart) return;
 
@@ -681,25 +699,85 @@
     options.scales.x.ticks.maxRotation = 45;
     options.scales.x.ticks.color = "#a4b8ae";
     options.scales.y.beginAtZero = true;
-    options.scales.y.ticks.callback = (value) => `฿${axisFormat.format(value)}`;
+    options.scales.y.ticks.callback = (value) => showK ? formatK(value) : `฿${axisFormat.format(value)}`;
     options.scales.y.ticks.maxTicksLimit = 5;
     if (!hasSnapshots) options.scales.y.display = false;
+    if (showK) options.layout = { padding: { top: 36, right: 8 } };
     options.plugins.tooltip.callbacks = {
-      label: (context) => formatCurrency(context.raw)
+      label: ({ dataIndex }) => {
+        const row = rows[dataIndex];
+        const money = showK ? formatK : formatCurrency;
+        return [
+          `ยอดรวม: ${money(row.netWorth)}`,
+          row.change === null ? "ไม่มี Snapshot เดือนก่อนให้เทียบ" : `ยอดยกมา: ${money(row.previousNetWorth)}`,
+          ...(row.change === null ? [] : [`เปลี่ยนแปลง: ${formatChange(row.change, showK)}`])
+        ];
+      }
     };
 
+    const colors = { base: "#e2c46d", up: "#45d18b", down: "#ff746f", unknown: "#819a90" };
+    const ranges = rows.map(({ netWorth, previousNetWorth, change }) => {
+      if (netWorth === null) return {};
+      if (change === null) return { unknown: [0, netWorth] };
+      // Retain the portion on the same side of zero. Paint change over its
+      // actual interval, so a decrease never inflates the current total.
+      const shared = Math.sign(previousNetWorth) === Math.sign(netWorth)
+        ? Math.sign(netWorth) * Math.min(Math.abs(previousNetWorth), Math.abs(netWorth))
+        : 0;
+      return {
+        base: (shared !== 0 || change === 0) ? [0, shared] : null,
+        ...(change === 0 ? {} : {
+          [change > 0 ? "up" : "down"]: [Math.min(previousNetWorth, netWorth), Math.max(previousNetWorth, netWorth)]
+        })
+      };
+    });
+    const valueLabels = {
+      id: "netWorthValues",
+      afterDatasetsDraw(chart) {
+        const { ctx, scales } = chart;
+        ctx.save();
+        ctx.font = "600 11px Sarabun, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        rows.forEach((row, index) => {
+          if (row.netWorth === null) return;
+          const x = scales.x.getPixelForValue(index);
+          // On a decrease the red interval reaches the old balance.
+          // Put a short line at the current balance to distinguish the two.
+          if (row.change < 0 || row.netWorth === 0) {
+            const dataset = ranges[index].down ? 2 : ranges[index].base ? 0 : 3;
+            const width = chart.getDatasetMeta(dataset).data[index].width;
+            const y = scales.y.getPixelForValue(row.netWorth);
+            ctx.strokeStyle = "#f5f7f2";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x - width / 2, y);
+            ctx.lineTo(x + width / 2, y);
+            ctx.stroke();
+          }
+          if (!showK) return;
+          const top = scales.y.getPixelForValue(Math.max(0, row.netWorth, row.change === null ? 0 : row.previousNetWorth));
+          ctx.fillStyle = "#f5f7f2";
+          ctx.fillText(formatK(row.netWorth), x, top - 20);
+          ctx.fillStyle = row.change === null || row.change === 0 ? "#a4b8ae" : row.change > 0 ? colors.up : colors.down;
+          ctx.fillText(row.change === null ? "—" : formatChange(row.change, true), x, top - 5);
+        });
+        ctx.restore();
+      }
+    };
     state.charts.netWorth = new global.Chart(canvas, {
       type: "bar",
       data: {
         labels,
-        datasets: [{
-          data: rows.map((row) => row.netWorth),
-          backgroundColor: rows.map((row) => row.netWorth < 0 ? "#ee8077" : "#e2c46d"),
-          borderRadius: 4,
+        datasets: Object.entries(colors).map(([key, color]) => ({
+          data: ranges.map((range) => range[key] ?? null),
+          backgroundColor: color,
+          grouped: false,
           borderSkipped: false,
           maxBarThickness: 74
-        }]
+        }))
       },
+      plugins: [valueLabels],
       options
     });
   }
