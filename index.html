@@ -12,13 +12,13 @@
   <meta name="description" content="TasuyaWay — ระบบจัดการการเงิน เป้าหมาย BuyWish และบันทึกเหตุการณ์รายเดือน">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://sheets.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'">
   <title>TasuyaWay</title>
-  <link rel="manifest" href="manifest.json?v=2.21.1">
+  <link rel="manifest" href="manifest.json?v=2.21.4">
   <link rel="icon" href="icons/wealth-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.21.1">
+  <link rel="stylesheet" href="style.css?v=2.21.4">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -118,38 +118,38 @@
 
         <section id="dataWarnings" class="warning-list" hidden></section>
 
-        <section class="section-grid">
-          <article class="panel cashflow-panel">
-            <div class="section-heading">
+        <article class="panel cashflow-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CASH FLOW</p>
+              <h2>รายรับและรายจ่าย</h2>
+            </div>
+            <div class="chart-filter-group">
+              <select id="cashflowYear" class="compact-select" aria-label="ปีของกราฟกระแสเงินสด"></select>
+            </div>
+          </div>
+          <div class="cashflow-chart-scroll" tabindex="0" role="region" aria-label="กราฟรายรับและรายจ่าย 12 เดือน">
+            <div class="chart-medium"><canvas id="cashflowChart" aria-label="กราฟรายรับและรายจ่ายตั้งแต่มกราคมถึงธันวาคม"></canvas></div>
+          </div>
+          <p class="cashflow-summary-note cashflow-chart-scroll-hint">เลื่อนกราฟซ้าย–ขวาเพื่อดูครบ 12 เดือน</p>
+          <section class="cashflow-summary" aria-labelledby="cashflowSummaryTitle">
+            <div class="cashflow-summary-heading">
               <div>
-                <p class="eyebrow">CASH FLOW</p>
-                <h2>รายรับและรายจ่าย</h2>
+                <p class="eyebrow">MONTHLY SUMMARY</p>
+                <h3 id="cashflowSummaryTitle">รายรับ รายจ่าย และเงินออม</h3>
               </div>
-              <div class="chart-filter-group">
-                <select id="cashflowYear" class="compact-select" aria-label="ปีของกราฟกระแสเงินสด"></select>
-                <select id="cashflowPeriod" class="compact-select" aria-label="ช่วงเวลาของกราฟกระแสเงินสด">
-                  <option value="6">6 เดือน</option>
-                  <option value="12">12 เดือน</option>
-                </select>
+              <div class="segmented-control cashflow-table-mode" role="group" aria-label="รูปแบบข้อมูลตาราง">
+                <button class="is-active" type="button" data-cashflow-table-mode="percent">%</button>
+                <button type="button" data-cashflow-table-mode="amount">ยอดเงิน</button>
               </div>
             </div>
-            <div class="chart-medium"><canvas id="cashflowChart" aria-label="กราฟรายรับและรายจ่าย"></canvas></div>
-            <section class="cashflow-summary" aria-labelledby="cashflowSummaryTitle">
-              <div class="cashflow-summary-heading">
-                <div>
-                  <p class="eyebrow">MONTHLY SUMMARY</p>
-                  <h3 id="cashflowSummaryTitle">รายรับ รายจ่าย และเงินออม</h3>
-                </div>
-                <div class="segmented-control cashflow-table-mode" role="group" aria-label="รูปแบบข้อมูลตาราง">
-                  <button class="is-active" type="button" data-cashflow-table-mode="percent">%</button>
-                  <button type="button" data-cashflow-table-mode="amount">ยอดเงิน</button>
-                </div>
-              </div>
-              <div id="cashflowSummaryTable" class="cashflow-table-wrap"></div>
-              <p id="cashflowSummaryNote" class="cashflow-summary-note">รายรับเป็นฐาน 100% · รายจ่าย + เงินออม = 100%</p>
-            </section>
-          </article>
+            <div id="cashflowSummaryTable" class="cashflow-table-wrap" tabindex="0" role="region" aria-labelledby="cashflowSummaryTitle"></div>
+            <p class="cashflow-summary-note cashflow-table-scroll-hint">จอแคบเลื่อนตารางซ้าย–ขวาเพื่อดูครบ 12 เดือน</p>
+            <p id="cashflowSummaryNote" class="cashflow-summary-note">รายรับเป็นฐาน 100% · รายจ่าย + เงินออม = 100%</p>
+          </section>
+        </article>
 
+        <section class="section-grid">
           <article class="panel expense-breakdown-panel income-expense-panel">
             <div class="section-heading">
               <div><p class="eyebrow">MONTHLY MIX</p><h2>สัดส่วนรายรับและรายจ่าย</h2></div>
@@ -490,12 +490,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="config.js?v=2.21.1"></script>
-  <script src="analytics.js?v=2.21.1"></script>
-  <script src="monthly-events.js?v=2.21.1"></script>
-  <script src="recurring-expenses.js?v=2.21.1"></script>
-  <script src="api.js?v=2.21.1"></script>
-  <script src="report.js?v=2.21.1"></script>
-  <script src="app.js?v=2.21.1"></script>
+  <script src="config.js?v=2.21.4"></script>
+  <script src="analytics.js?v=2.21.4"></script>
+  <script src="monthly-events.js?v=2.21.4"></script>
+  <script src="recurring-expenses.js?v=2.21.4"></script>
+  <script src="api.js?v=2.21.4"></script>
+  <script src="report.js?v=2.21.4"></script>
+  <script src="app.js?v=2.21.4"></script>
 </body>
 </html>

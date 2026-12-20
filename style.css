@@ -31,6 +31,7 @@
   --radius-lg: 28px;
   --shadow: 0 16px 44px rgba(0, 0, 0, 0.24);
   --content-width: 1120px;
+  --dashboard-chart-padding-x: 22px;
   --bottom-nav-height: 76px;
 }
 
@@ -315,7 +316,7 @@ svg {
   position: relative;
   min-height: 338px;
   overflow: hidden;
-  padding: 22px;
+  padding: 22px var(--dashboard-chart-padding-x);
   border-radius: var(--radius-lg);
 }
 
@@ -602,8 +603,26 @@ svg {
   height: 220px;
 }
 
-.cashflow-panel .chart-medium {
+.cashflow-panel {
+  width: 100%;
+  margin-top: 14px;
+  padding-inline: var(--dashboard-chart-padding-x);
+  container-type: inline-size;
+}
+
+.cashflow-chart-scroll {
+  overflow-x: auto;
+}
+
+.cashflow-chart-scroll .chart-medium {
+  min-width: 560px;
   height: 240px;
+}
+
+@container (min-width: 560px) {
+  .cashflow-chart-scroll-hint {
+    display: none;
+  }
 }
 
 .cashflow-summary {
@@ -638,15 +657,15 @@ svg {
 
 .cashflow-summary-table {
   width: 100%;
-  min-width: 520px;
+  min-width: 840px;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
 .cashflow-summary-table th,
 .cashflow-summary-table td {
-  min-width: 72px;
-  padding: 10px 8px;
+  min-width: 62px;
+  padding: 10px 6px;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   text-align: right;
@@ -674,7 +693,8 @@ svg {
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 88px;
+  min-width: 82px;
+  padding-inline-start: 8px;
   background: var(--surface);
   text-align: left;
 }
@@ -713,6 +733,27 @@ svg {
   margin: 9px 2px 0;
   color: var(--muted-2);
   font-size: 11px;
+}
+
+@container (min-width: 850px) {
+  .cashflow-summary-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .cashflow-summary-table th:first-child {
+    width: 82px;
+  }
+
+  .cashflow-summary-table td {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .cashflow-table-scroll-hint {
+    display: none;
+  }
 }
 
 .cashflow-table-empty {
@@ -1767,6 +1808,10 @@ svg {
 }
 
 @media (min-width: 700px) {
+  :root {
+    --dashboard-chart-padding-x: 28px;
+  }
+
   .main-content {
     padding: 24px;
   }
@@ -1785,7 +1830,7 @@ svg {
   }
 
   .hero-panel {
-    padding: 26px 28px;
+    padding-block: 26px;
   }
 
   .bottom-sheet {
@@ -1825,10 +1870,6 @@ svg {
 
   .hero-chart-wrap {
     height: 210px;
-  }
-
-  .cashflow-panel {
-    grid-column: span 1;
   }
 }
 
@@ -1882,6 +1923,10 @@ svg {
 }
 
 @media (max-width: 410px) {
+  :root {
+    --dashboard-chart-padding-x: 18px;
+  }
+
   .main-content {
     padding: 14px;
   }
@@ -1892,7 +1937,7 @@ svg {
   }
 
   .hero-panel {
-    padding: 18px;
+    padding-block: 18px;
     border-radius: 23px;
   }
 
@@ -1902,6 +1947,10 @@ svg {
 
   .panel {
     padding: 16px;
+  }
+
+  .cashflow-panel {
+    padding-inline: var(--dashboard-chart-padding-x);
   }
 
   .summary-strip > div {

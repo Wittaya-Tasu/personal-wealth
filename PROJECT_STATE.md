@@ -1,3 +1,23 @@
+# Current release: v2.21.4
+
+การ์ด Cash Flow เป็นแถวเต็มของ Dashboard โดยมีระยะขอบด้านในเท่ากับกราฟความมั่งคั่งสุทธิ ไม่ขึ้นกับกริดของการ์ดด้านล่าง ตัวกรองปีและการแสดงครบ 12 เดือนคงเดิม ไม่เปลี่ยนสูตรหรือข้อมูล
+
+## Previous project state
+
+# Current release: v2.21.3
+
+ต่อจากชุดอัปเดต v2.21.2 ขยาย Cash Flow เต็มแถวของ Dashboard ใช้ข้อมูลและตัวกรองเดิม ตารางยังสลับ % / ยอดเงิน ได้ จอแคบยังเลื่อนแนวนอนได้เฉพาะในกราฟและตาราง ไม่แก้ Google Sheets หรือ Apps Script
+
+## Previous project state
+
+# Current release: v2.21.2
+
+ฐาน GitHub main: 38823c6063bdc62f495f603f3bb5702ed37d1582 (v2.21.1)
+
+Cash Flow และตารางสรุปใช้ข้อมูล Transactions ของปีเดียวกันครบ ม.ค.–ธ.ค. ถอดตัวเลือก 6/12 เดือน แต่ยังเลือกปีและสลับ % / ยอดเงินได้ จอแคบเลื่อนกราฟและตารางแนวนอนได้ ไม่เปลี่ยนสูตรคำนวณ, Snapshot, Google Sheets หรือ Apps Script
+
+## Previous project state
+
 # Current release: v2.21.1
 
 ฐาน GitHub main: 450db8ad0303ba891db2fc78db82ac9631174d0c (v2.21.0)

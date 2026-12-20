@@ -232,7 +232,7 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol === "https:") {
-      navigator.serviceWorker.register("./sw.js?v=2.21.1").catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=2.21.4").catch(() => {});
     }
   }
 
@@ -286,7 +286,6 @@
       });
     });
 
-    qs("#cashflowPeriod").addEventListener("change", renderCashflowChart);
     qs("#netWorthKToggle").addEventListener("click", () => {
       state.netWorthShowK = !state.netWorthShowK;
       renderNetWorthChart();
@@ -784,15 +783,8 @@
 
   function getCashflowDisplayRows() {
     if (!state.viewModel) return [];
-    const count = Number(qs("#cashflowPeriod").value || 6);
     const selectedYear = Number(qs("#cashflowYear").value || new Date().getFullYear());
-    const currentDate = new Date();
-    const endMonthIndex = selectedYear === currentDate.getFullYear()
-      ? currentDate.getMonth()
-      : 11;
-    const yearRows = analytics.buildYearCashflow(state.data?.transactions, selectedYear);
-    const startMonthIndex = count === 12 ? 0 : Math.max(0, endMonthIndex - count + 1);
-    return yearRows.slice(startMonthIndex, endMonthIndex + 1);
+    return analytics.buildYearCashflow(state.data?.transactions, selectedYear);
   }
 
   function formatCashflowShare(value) {
@@ -871,7 +863,6 @@
     const rows = getCashflowDisplayRows();
     renderCashflowTable(rows);
     if (!state.viewModel || !global.Chart) return;
-    const count = Number(qs("#cashflowPeriod").value || 6);
     const options = baseChartOptions();
     options.layout = { padding: { top: 8, right: 10, bottom: 0, left: 4 } };
     options.plugins.legend = {
@@ -890,8 +881,7 @@
     options.plugins.tooltip.callbacks = {
       label: (context) => `${context.dataset.label}: ${formatCurrency(context.raw)}`
     };
-    options.scales.x.ticks.autoSkip = count === 12;
-    options.scales.x.ticks.maxTicksLimit = count === 12 ? 12 : 6;
+    options.scales.x.ticks.autoSkip = false;
     options.scales.x.ticks.maxRotation = 0;
     options.scales.y.ticks.callback = (value) => formatCurrency(value);
     options.scales.y.ticks.maxTicksLimit = 6;
