@@ -16,10 +16,6 @@
     transactionsTab: "history",
     recurringExpenseFilter: "active",
     loading: false,
-    eventsMonth: localIsoDate().slice(0, 7),
-    eventEditId: null,
-    eventsBusy: false,
-    eventsNeedsSync: false,
     goalsTab: "goals",
     buyWishStatusFilter: "active",
     buyWishCategoryFilter: "all",
@@ -42,8 +38,7 @@
     charts: {
       netWorth: null,
       cashflow: null,
-      expenseBreakdown: null,
-      allocation: null
+      expenseBreakdown: null
     }
   };
 
@@ -51,8 +46,7 @@
     dashboard: "ภาพรวม",
     transactions: "รายรับ–รายจ่าย",
     wealth: "ความมั่งคั่ง",
-    goals: "เป้าหมาย",
-    today: "วันนี้"
+    goals: "เป้าหมาย"
   };
 
   const formMeta = {
@@ -203,7 +197,6 @@
 
   function setLoading(isLoading) {
     state.loading = isLoading;
-    updateMonthlyEventControls();
     qs("#syncButton").classList.toggle("is-spinning", isLoading);
     const recurringAdd = qs("#addRecurringExpense");
     if (recurringAdd) recurringAdd.disabled = isLoading || !store.isRecurringExpenseSheetReady();
@@ -232,7 +225,7 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol === "https:") {
-      navigator.serviceWorker.register("./sw.js?v=2.21.4").catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=2.21.5").catch(() => {});
     }
   }
 
@@ -329,13 +322,6 @@
     qs("#wealthList").addEventListener("change", handleWealthChange);
     qs("#goalList").addEventListener("click", handleListAction);
     qs("#buyWishList").addEventListener("click", handleListAction);
-    qs("#eventsMonth").addEventListener("change", (event) => changeEventsMonth(event.target.value));
-    qs("#eventsPreviousMonth").addEventListener("click", () => changeEventsMonth(global.MonthlyEvents.shiftMonth(state.eventsMonth, -1)));
-    qs("#eventsNextMonth").addEventListener("click", () => changeEventsMonth(global.MonthlyEvents.shiftMonth(state.eventsMonth, 1)));
-    qs("#eventsThisMonth").addEventListener("click", () => changeEventsMonth(localIsoDate().slice(0, 7)));
-    qs("#monthlyEventForm").addEventListener("submit", submitMonthlyEvent);
-    qs("#eventCancelEdit").addEventListener("click", resetMonthlyEventForm);
-    qs("#monthlyEventGroups").addEventListener("click", handleMonthlyEventAction);
     global.addEventListener("online", async () => {
       if (!store.isAuthorized()) return;
       try {
@@ -369,8 +355,6 @@
       closeSheets();
       state.data = null;
       state.viewModel = null;
-      state.eventEditId = null;
-      resetMonthlyEventForm();
       renderSignedOutState();
       setConnection("offline", "ออกจากระบบแล้ว — ยังไม่ได้เชื่อมต่อ Google Sheet", true);
       showToast("ออกจากระบบ Google แล้ว");
@@ -385,7 +369,6 @@
     try {
       const data = await store.loadAll();
       state.data = data;
-      state.eventsNeedsSync = false;
       state.goalSchemaMissingHeaders = store.getMissingGoalMetadataHeaders();
       state.investmentSchemaMissingHeaders = store.getMissingInvestmentFundingHeaders();
       state.investmentPlanningSchemaMissingHeaders = store.getMissingInvestmentPlanningHeaders();
@@ -418,7 +401,7 @@
   function renderSignedOutState() {
     [
       "netWorthValue", "monthlySpendingBalanceValue", "savingsRateValue", "emergencyMonthsValue",
-      "debtServiceValue", "totalAssetsCenter", "expenseBreakdownTotal", "incomeBreakdownTotal", "txIncomeSummary", "txExpenseSummary",
+      "debtServiceValue", "expenseBreakdownTotal", "incomeBreakdownTotal", "txIncomeSummary", "txExpenseSummary",
       "txBalanceSummary", "wealthAssetsSummary", "wealthLiabilitiesSummary", "wealthNetSummary"
     ].forEach((id) => setText(id, id === "emergencyMonthsValue" ? "— เดือน" : "฿—"));
     setText("netWorthStatus", "รอเชื่อมต่อ");
@@ -426,7 +409,7 @@
       const container = document.getElementById(id);
       container.replaceChildren(emptyState());
     });
-    renderMonthlyEvents();
+    renderAllocationChart();
     renderCashflowTable([]);
     ["expenseBreakdownLegend", "incomeBreakdownLegend", "expenseBreakdownStack", "incomeBreakdownStack"].forEach((id) => qs(`#${id}`).replaceChildren());
     destroyCharts();
@@ -440,7 +423,6 @@
     renderGoals();
     renderBuyWish();
     renderGoalsTabs();
-    renderMonthlyEvents();
   }
 
   function populateChartFilters() {
@@ -524,7 +506,6 @@
           : `ค่างวดรวม ${formatCurrency(vm.totals.debtPayments, true)}/เดือน`
       );
     }
-    setText("totalAssetsCenter", formatCurrency(vm.totals.totalAssets, true, 1));
 
     renderWarnings();
     renderNetWorthChart();
@@ -903,30 +884,30 @@
     });
   }
 
-  function renderPercentStack(container, rows, emptyMessage) {
+  function renderPercentStack(container, rows, emptyMessage, formatShare = formatExpensePercent) {
     container.replaceChildren();
     const positive = rows.filter((row) => row.percentage > 0);
     if (!positive.length) { container.appendChild(createElement("p", "wealth-scope-note", emptyMessage)); return; }
     const bar = createElement("div", "percent-stack");
     bar.setAttribute("role", "img");
-    bar.setAttribute("aria-label", positive.map((row) => `${row.name} ${formatExpensePercent(row.percentage)}`).join(" · "));
+    bar.setAttribute("aria-label", positive.map((row) => `${row.name} ${formatShare(row.percentage)}`).join(" · "));
     positive.forEach((row) => {
       const segment = createElement("span", "percent-stack-segment");
       segment.style.width = `${row.percentage * 100}%`;
       segment.style.backgroundColor = row.color;
-      segment.title = `${row.name} · ${formatExpensePercent(row.percentage)} · ${formatCurrency(row.value ?? row.principal)}`;
-      if (row.percentage >= 0.1) segment.textContent = formatExpensePercent(row.percentage);
+      segment.title = `${row.name} · ${formatShare(row.percentage)} · ${formatCurrency(row.value ?? row.principal)}`;
+      if (row.percentage >= 0.1) segment.textContent = formatShare(row.percentage);
       bar.appendChild(segment);
     });
     container.appendChild(bar);
   }
 
-  function renderMixLegend(container, rows) {
+  function renderMixLegend(container, rows, formatShare = formatExpensePercent) {
     container.replaceChildren();
     rows.forEach((row) => {
       const item = createElement("div", "legend-row");
       const dot = createElement("span", "legend-dot"); dot.style.backgroundColor = row.color;
-      item.append(dot, createElement("span", "", row.name), createElement("strong", "", `${formatExpensePercent(row.percentage)} · ${formatCurrency(row.value ?? row.principal)}`));
+      item.append(dot, createElement("span", "", row.name), createElement("strong", "", `${formatShare(row.percentage)} · ${formatCurrency(row.value ?? row.principal)}`));
       container.appendChild(item);
     });
   }
@@ -947,60 +928,18 @@
   }
 
   function renderAllocationChart() {
-    state.charts.allocation?.destroy();
-    state.charts.allocation = null;
     const rows = state.viewModel?.allocation || [];
-    const legend = qs("#allocationLegend");
-    legend.replaceChildren();
-
-    rows.slice(0, 7).forEach((row) => {
-      const item = createElement("div", "legend-row");
-      const dot = createElement("span", "legend-dot");
-      dot.style.backgroundColor = row.color;
-      item.append(dot, createElement("span", "", row.name), createElement("strong", "", formatPercent(row.percentage, 0)));
-      legend.appendChild(item);
-    });
-    if (!rows.length || !global.Chart) {
-      legend.appendChild(emptyState());
-      return;
-    }
-
-    state.charts.allocation = new global.Chart(qs("#allocationChart"), {
-      type: "doughnut",
-      data: {
-        labels: rows.map((row) => row.name),
-        datasets: [{
-          data: rows.map((row) => row.value),
-          backgroundColor: rows.map((row) => row.color),
-          borderColor: "#10251f",
-          borderWidth: 3,
-          hoverOffset: 3
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: true,
-        cutout: "72%",
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: "#071410",
-            titleColor: "#91a49b",
-            bodyColor: "#f5f7f2",
-            borderColor: "rgba(226,238,232,.16)",
-            borderWidth: 1,
-            callbacks: {
-              label: (context) => ` ${formatCurrency(context.raw)} (${formatPercent(rows[context.dataIndex].percentage, 0)})`
-            }
-          }
-        }
-      }
-    });
+    const total = rows.reduce((sum, row) => sum + row.value, 0);
+    const formatShare = (share) => share > 0 && share < 0.001 ? "<0.1%" : formatExpensePercent(share);
+    setText("allocationTotal", state.viewModel ? formatCurrency(total) : "฿—");
+    renderPercentStack(qs("#allocationStack"), rows,
+      state.viewModel ? "ยังไม่มีทรัพย์สินสำหรับแสดงสัดส่วน" : "เชื่อมต่อ Google เพื่อดูสัดส่วนทรัพย์สิน", formatShare);
+    renderMixLegend(qs("#allocationLegend"), rows, formatShare);
   }
 
   function destroyCharts() {
     Object.values(state.charts).forEach((chart) => chart?.destroy());
-    state.charts = { netWorth: null, cashflow: null, expenseBreakdown: null, allocation: null };
+    state.charts = { netWorth: null, cashflow: null, expenseBreakdown: null };
   }
 
   function renderTransactions() {
@@ -1802,191 +1741,6 @@
   function valueIsYes(value) {
     if (typeof value === "boolean") return value;
     return ["yes", "true", "1", "on", "ใช่"].includes(String(value ?? "").trim().toLowerCase());
-  }
-
-  function eventDefaultDate() {
-    const today = localIsoDate();
-    return today.slice(0, 7) === state.eventsMonth ? today : `${state.eventsMonth}-01`;
-  }
-
-  function updateMonthlyEventControls() {
-    const form = qs("#monthlyEventForm");
-    if (!form) return;
-    const unavailable = !state.data || !store.isAuthorized() || !store.isMonthlyEventSheetReady() || state.eventsNeedsSync;
-    const busy = state.eventsBusy || state.loading;
-    qsa("input, select, textarea, button", form).forEach((field) => { field.disabled = unavailable || busy; });
-    qsa("[data-event-action]").forEach((button) => { button.disabled = unavailable || busy; });
-    ["eventCancelEdit", "eventsMonth", "eventsPreviousMonth", "eventsNextMonth", "eventsThisMonth"].forEach((id) => { qs(`#${id}`).disabled = busy; });
-    qs("#monthlyEventGroups").setAttribute("aria-busy", String(busy));
-    qs("#eventSaveButton").textContent = state.eventsBusy ? "กำลังบันทึก…" : state.eventEditId ? "บันทึกการแก้ไข" : "เพิ่มเหตุการณ์";
-  }
-
-  function resetMonthlyEventForm() {
-    state.eventEditId = null;
-    const form = qs("#monthlyEventForm");
-    form.reset();
-    form.elements.event_date.value = eventDefaultDate();
-    setText("eventFormTitle", "เพิ่มเหตุการณ์");
-    qs("#eventCancelEdit").hidden = true;
-    updateMonthlyEventControls();
-  }
-
-  function changeEventsMonth(value) {
-    if (state.eventsBusy || state.loading) return;
-    try { global.MonthlyEvents.month(value); } catch (error) { qs("#eventsMonth").value = state.eventsMonth; showToast(error.message, "error"); return; }
-    if (value === state.eventsMonth) return;
-    const form = qs("#monthlyEventForm");
-    if ((form.elements.title.value.trim() || form.elements.detail.value.trim()) && !global.confirm("เปลี่ยนเดือนและยกเลิกข้อความที่ยังไม่ได้บันทึกหรือไม่?")) {
-      qs("#eventsMonth").value = state.eventsMonth; return;
-    }
-    state.eventsMonth = value;
-    resetMonthlyEventForm();
-    renderMonthlyEvents();
-  }
-
-  function renderMonthlyEvents() {
-    const events = global.MonthlyEvents;
-    const ready = store.isMonthlyEventSheetReady();
-    qs("#eventsMonth").value = state.eventsMonth;
-    const form = qs("#monthlyEventForm");
-    if (!form.elements.event_date.value) form.elements.event_date.value = eventDefaultDate();
-    const allRows = state.data?.monthlyEvents || [];
-    const rows = events.rowsForMonth(allRows, state.eventsMonth);
-    const invalidCount = allRows.filter((row) => !events.valid(row)).length;
-    const notice = qs("#eventsNotice");
-    notice.hidden = Boolean(state.data && ready && !invalidCount && !state.eventsNeedsSync);
-    notice.textContent = !state.data ? "เชื่อมต่อ Google เพื่อดูและบันทึกเหตุการณ์รายเดือน" : !ready
-      ? `MonthlyEvents ยังไม่พร้อม ตรวจชื่อชีตและ Header: ${events.HEADERS.join(", ")} แล้วกดซิงก์`
-      : state.eventsNeedsSync ? "ข้อมูลบนหน้าจอยังไม่ใช่ข้อมูลล่าสุด กรุณากดซิงก์ก่อนทำรายการต่อ"
-      : `มี ${invalidCount} รายการที่วันที่ ประเภท หรือ Tone ไม่ถูกต้อง กรุณาตรวจในชีต MonthlyEvents รายการเหล่านี้ยังไม่รวมในรายการและสรุป`;
-    const summary = qs("#eventsSummary");
-    summary.replaceChildren();
-    const monthLabel = formatDate(new Date(`${state.eventsMonth}-01T12:00:00`), { month: "long", year: "numeric" });
-    summary.appendChild(createElement("strong", "events-month-label", `${monthLabel} · ${state.data && ready ? rows.length : "—"} เหตุการณ์`));
-    events.TONES.forEach((tone) => summary.appendChild(createElement("span", `event-tone tone-${tone.toLowerCase()}`, `${tone} · ${state.data && ready ? rows.filter((row) => events.tone(row.tone) === tone).length : "—"}`)));
-    const groups = qs("#monthlyEventGroups");
-    groups.replaceChildren();
-    events.CATEGORIES.forEach((category) => {
-      const section = createElement("section", "panel monthly-event-group");
-      const categoryRows = rows.filter((row) => events.category(row.category) === category);
-      const heading = createElement("div", "section-heading");
-      heading.append(createElement("h3", "", category), createElement("span", "today-summary", `${categoryRows.length} เรื่อง`));
-      section.appendChild(heading);
-      if (!categoryRows.length) section.appendChild(createElement("p", "events-empty", !state.data ? "รอเชื่อมต่อ Google" : !ready ? "รอโหลด MonthlyEvents" : "ยังไม่มีเหตุการณ์ในเดือนนี้"));
-      const table = createElement("table", "monthly-events-table");
-      const caption = createElement("caption", "events-table-caption", `${category} · ${monthLabel} · แตะชื่อเหตุการณ์เพื่อดูรายละเอียดเต็ม`);
-      table.appendChild(caption);
-      const columns = document.createElement("colgroup");
-      ["event-date-column", "event-copy-column", "event-tone-column", "event-actions-column"].forEach((name) => columns.appendChild(createElement("col", name)));
-      table.appendChild(columns);
-      const thead = document.createElement("thead"), header = document.createElement("tr");
-      ["วันที่", "เหตุการณ์ / รายละเอียด", "ลักษณะ", "จัดการ"].forEach((label) => {
-        const th = createElement("th", "", label); th.scope = "col"; header.appendChild(th);
-      });
-      thead.appendChild(header); table.appendChild(thead);
-      const body = document.createElement("tbody");
-      categoryRows.forEach((row) => {
-        const tone = events.tone(row.tone);
-        const tr = createElement("tr", `monthly-event-row tone-${tone.toLowerCase()}`);
-        const dateCell = createElement("td", "event-date-cell");
-        const time = createElement("time", "", formatDate(new Date(`${row.event_date}T12:00:00`), { day: "numeric", month: "short" }));
-        time.dateTime = row.event_date; dateCell.appendChild(time);
-        const copyCell = createElement("td", "event-copy-cell");
-        const disclosure = createElement("details", "event-disclosure");
-        const summary = createElement("summary", "event-row-copy");
-        summary.title = "แตะเพื่อดูรายละเอียดเต็ม";
-        summary.appendChild(createElement("span", "event-row-title", row.title || "(ไม่มีหัวข้อ)"));
-        if (row.detail) summary.appendChild(createElement("span", "event-detail-preview", String(row.detail).replace(/\s+/g, " ")));
-        const expanded = createElement("div", "event-expanded-detail");
-        expanded.append(createElement("strong", "", row.title || "(ไม่มีหัวข้อ)"), createElement("p", "event-detail", row.detail || "ไม่มีรายละเอียดเพิ่มเติม"));
-        disclosure.append(summary, expanded); copyCell.appendChild(disclosure);
-        const toneCell = createElement("td", "event-tone-cell");
-        toneCell.appendChild(createElement("span", "event-tone", tone));
-        const actionCell = createElement("td", "event-actions-cell");
-        const actions = createElement("div", "event-row-actions");
-        [ ["edit", "แก้ไข"], ["delete", "ลบ"] ].forEach(([action, label]) => {
-          const button = createElement("button", `event-row-action${action === "delete" ? " event-delete" : ""}`);
-          button.type = "button"; button.dataset.eventId = row.event_id || ""; button.dataset.eventAction = action;
-          button.setAttribute("aria-label", `${label}เหตุการณ์ ${row.title || "ไม่มีหัวข้อ"}`); button.title = label;
-          // Only static icon markup is inserted; all event text uses textContent.
-          button.innerHTML = action === "edit"
-            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg>'
-            : '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"></use></svg>';
-          button.appendChild(createElement("span", "event-action-label", label));
-          actions.appendChild(button);
-        });
-        actionCell.appendChild(actions); tr.append(dateCell, copyCell, toneCell, actionCell); body.appendChild(tr);
-      });
-      table.appendChild(body);
-      if (categoryRows.length) section.appendChild(table);
-      groups.appendChild(section);
-    });
-    updateMonthlyEventControls();
-  }
-
-  async function submitMonthlyEvent(event) {
-    event.preventDefault();
-    if (state.eventsBusy || state.loading || state.eventsNeedsSync || !ensureCanWrite()) return;
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-    const record = Object.fromEntries(new FormData(form));
-    try { store.validateMonthlyEventRecord(record); } catch (error) { showToast(error.message, "error"); return; }
-    const editId = state.eventEditId;
-    let saved = false;
-    try {
-      state.eventsBusy = true; updateMonthlyEventControls();
-      if (editId) await store.updateMonthlyEvent(editId, record);
-      else await store.appendMonthlyEvent(record);
-      saved = true;
-      state.eventsNeedsSync = true;
-      state.eventsMonth = record.event_date.slice(0, 7);
-      resetMonthlyEventForm();
-      await refreshData();
-      showToast(editId ? "แก้ไขเหตุการณ์แล้ว" : "เพิ่มเหตุการณ์แล้ว");
-    } catch (error) {
-      if (saved) showToast("บันทึกลงชีตแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณากดซิงก์ก่อนทำรายการต่อ", "error");
-      else handleError(error);
-    } finally {
-      state.eventsBusy = false; renderMonthlyEvents();
-    }
-  }
-
-  async function handleMonthlyEventAction(event) {
-    const button = event.target.closest("[data-event-action]");
-    if (!button || state.eventsBusy || state.loading || state.eventsNeedsSync || !ensureCanWrite()) return;
-    const id = button.dataset.eventId;
-    const matches = (state.data?.monthlyEvents || []).filter((row) => String(row.event_id || "") === id);
-    if (!id || matches.length !== 1) { showToast("event_id ว่างหรือซ้ำ กรุณาตรวจใน Google Sheet", "error"); return; }
-    const record = matches[0], form = qs("#monthlyEventForm");
-    if (button.dataset.eventAction === "edit") {
-      if ((form.elements.title.value.trim() || form.elements.detail.value.trim()) && !global.confirm("เปิดแก้ไขรายการนี้และยกเลิกข้อความที่ยังไม่ได้บันทึกหรือไม่?")) return;
-      state.eventEditId = id;
-      ["event_date", "title", "detail"].forEach((key) => { form.elements[key].value = record[key] || ""; });
-      form.elements.category.value = global.MonthlyEvents.category(record.category);
-      form.elements.tone.value = global.MonthlyEvents.tone(record.tone);
-      setText("eventFormTitle", "แก้ไขเหตุการณ์");
-      qs("#eventCancelEdit").hidden = false;
-      updateMonthlyEventControls();
-      form.scrollIntoView({ behavior: "smooth", block: "center" });
-      form.elements.title.focus({ preventScroll: true });
-      return;
-    }
-    if (!global.confirm(`ลบเหตุการณ์ “${record.title}” หรือไม่?`)) return;
-    let deleted = false;
-    try {
-      state.eventsBusy = true; updateMonthlyEventControls();
-      await store.deleteMonthlyEvent(id);
-      deleted = true;
-      state.eventsNeedsSync = true;
-      if (state.eventEditId === id) resetMonthlyEventForm();
-      await refreshData();
-      showToast("ลบเหตุการณ์แล้ว");
-    } catch (error) {
-      if (deleted) showToast("ลบจากชีตแล้ว แต่โหลดข้อมูลล่าสุดไม่สำเร็จ กรุณากดซิงก์", "error");
-      else handleError(error);
-    } finally {
-      state.eventsBusy = false; renderMonthlyEvents();
-    }
   }
 
   function renderGoalContainer(container, rows, withActions) {

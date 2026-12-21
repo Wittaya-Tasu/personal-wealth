@@ -12,13 +12,13 @@
   <meta name="description" content="TasuyaWay — ระบบจัดการการเงิน เป้าหมาย BuyWish และบันทึกเหตุการณ์รายเดือน">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://sheets.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'">
   <title>TasuyaWay</title>
-  <link rel="manifest" href="manifest.json?v=2.21.4">
+  <link rel="manifest" href="manifest.json?v=2.21.5">
   <link rel="icon" href="icons/wealth-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.21.4">
+  <link rel="stylesheet" href="style.css?v=2.21.5">
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true">
@@ -33,7 +33,6 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19zM12 9v5M12 17.5h.01"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"/></symbol>
-    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0L12 5.9l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8z"/></symbol>
   </svg>
 
   <div id="app" class="app-shell">
@@ -170,20 +169,19 @@
             <p class="cashflow-summary-note">แต่ละแท่งมีฐาน 100% ของยอดฝั่งนั้น · รายจ่ายรวมสุขภาพกับประกันเป็นกลุ่มเดียว · ไม่รวมรายการชำระบัตรซ้ำ</p>
           </article>
 
-          <article class="panel allocation-panel">
+          <article class="panel allocation-panel" aria-labelledby="allocationTitle">
             <div class="section-heading">
               <div>
                 <p class="eyebrow">ALLOCATION</p>
-                <h2>ทรัพย์สิน</h2>
+                <h2 id="allocationTitle">ทรัพย์สิน</h2>
+              </div>
+              <div class="allocation-total">
+                <p class="metric-label">ทรัพย์สินรวมในกราฟ</p>
+                <strong id="allocationTotal">฿—</strong>
               </div>
             </div>
-            <div class="allocation-content">
-              <div class="donut-wrap">
-                <canvas id="allocationChart" aria-label="กราฟสัดส่วนทรัพย์สิน"></canvas>
-                <div class="donut-center allocation-donut-center"><strong id="totalAssetsCenter">฿—</strong></div>
-              </div>
-              <div id="allocationLegend" class="legend-list"></div>
-            </div>
+            <div id="allocationStack"></div>
+            <div id="allocationLegend" class="legend-list allocation-legend"></div>
           </article>
         </section>
 
@@ -363,33 +361,6 @@
         </section>
       </section>
 
-      <section id="todayView" class="view" data-view="today" aria-labelledby="monthlyEventsTitle">
-        <section aria-label="บันทึกเหตุการณ์รายเดือน">
-          <div class="events-heading">
-            <div><p class="eyebrow">MONTHLY EVENTS</p><h2 id="monthlyEventsTitle">เหตุการณ์สำคัญรายเดือน</h2><p class="events-intro">เก็บเรื่องราวของเดือนนี้ ทั้งเรื่องงานและชีวิตส่วนตัว</p></div>
-            <div class="events-month-nav">
-              <button id="eventsPreviousMonth" class="icon-button" type="button" aria-label="เดือนก่อนหน้า">‹</button>
-              <label class="field"><span>เลือกเดือน</span><input id="eventsMonth" type="month" required></label>
-              <button id="eventsNextMonth" class="icon-button" type="button" aria-label="เดือนถัดไป">›</button>
-              <button id="eventsThisMonth" class="text-button" type="button">เดือนนี้</button>
-            </div>
-          </div>
-          <div id="eventsNotice" class="panel events-notice" role="status" hidden></div>
-          <div id="eventsSummary" class="events-summary" aria-live="polite"></div>
-          <section class="panel events-editor">
-            <div class="section-heading"><h3 id="eventFormTitle">เพิ่มเหตุการณ์</h3><button id="eventCancelEdit" class="text-button" type="button" hidden>ยกเลิกแก้ไข</button></div>
-            <form id="monthlyEventForm" class="monthly-event-form">
-              <label class="field"><span>วันที่เกิดเหตุการณ์</span><input name="event_date" type="date" required></label>
-              <label class="field"><span>ประเภท</span><select name="category" required><option value="เรื่องงาน">เรื่องงาน</option><option value="เรื่องส่วนตัว">เรื่องส่วนตัว</option></select></label>
-              <label class="field"><span>ลักษณะเหตุการณ์</span><select name="tone" required><option value="Positive">Positive · เชิงบวก</option><option value="Negative">Negative · เชิงลบ</option><option value="Neutral" selected>Neutral · ทั่วไป</option></select></label>
-              <label class="field event-title-field"><span>หัวข้อ</span><input name="title" type="text" maxlength="200" placeholder="เหตุการณ์ที่อยากจดจำ" required></label>
-              <label class="field event-detail-field"><span>รายละเอียด (ถ้ามี)</span><textarea name="detail" rows="3" maxlength="5000" placeholder="เกิดอะไรขึ้น และอยากบันทึกอะไรไว้"></textarea></label>
-              <button id="eventSaveButton" class="primary-button" type="submit">เพิ่มเหตุการณ์</button>
-            </form>
-          </section>
-          <div id="monthlyEventGroups" class="monthly-event-groups" aria-busy="false"></div>
-        </section>
-      </section>
     </main>
 
     <nav class="bottom-nav" aria-label="เมนูหลัก">
@@ -407,9 +378,6 @@
       </button>
       <button class="nav-item" type="button" data-target="goals">
         <svg><use href="#i-target"/></svg><span>เป้าหมาย</span>
-      </button>
-      <button class="nav-item" type="button" data-target="today">
-        <svg><use href="#i-heart"/></svg><span>วันนี้</span>
       </button>
     </nav>
   </div>
@@ -490,12 +458,11 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="config.js?v=2.21.4"></script>
-  <script src="analytics.js?v=2.21.4"></script>
-  <script src="monthly-events.js?v=2.21.4"></script>
-  <script src="recurring-expenses.js?v=2.21.4"></script>
-  <script src="api.js?v=2.21.4"></script>
-  <script src="report.js?v=2.21.4"></script>
-  <script src="app.js?v=2.21.4"></script>
+  <script src="config.js?v=2.21.5"></script>
+  <script src="analytics.js?v=2.21.5"></script>
+  <script src="recurring-expenses.js?v=2.21.5"></script>
+  <script src="api.js?v=2.21.5"></script>
+  <script src="report.js?v=2.21.5"></script>
+  <script src="app.js?v=2.21.5"></script>
 </body>
 </html>
