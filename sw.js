@@ -1,4 +1,4 @@
-const APP_VERSION = "2.21.5";
+const APP_VERSION = "2.21.6";
 const CACHE_NAME = `tasuya-way-shell-v${APP_VERSION}`;
 const STATIC_ASSETS = [
   "./",

@@ -668,8 +668,6 @@
     }
 
     rowInputOption(sheetName) {
-      // Keep dates and event descriptions literal.
-      if (sheetName === this.getMonthlyEventSheetName()) return "RAW";
       // Keep ISO dates and product/policy names literal in the new planning records.
       return [this.getInsuranceSheetName(), this.getRetirementSheetName(), this.config.SHEETS.investments, this.config.SHEETS.liabilities].includes(sheetName) ? "RAW" : "USER_ENTERED";
     }

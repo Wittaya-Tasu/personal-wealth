@@ -225,7 +225,7 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol === "https:") {
-      navigator.serviceWorker.register("./sw.js?v=2.21.5").catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=2.21.6").catch(() => {});
     }
   }
 
